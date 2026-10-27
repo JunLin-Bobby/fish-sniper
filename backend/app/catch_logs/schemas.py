@@ -6,12 +6,12 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
-    StringConstraints,
     field_validator,
     model_validator,
 )
 
-SpeciesName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+from app.fish_species.schemas import FishSpecies
+
 PositiveMeasurement = Annotated[float, Field(gt=0, allow_inf_nan=False)]
 FishingMethod = Literal["lure", "front_strike", "bottom", "hand_pole", "fly_fishing", "other"]
 
@@ -35,16 +35,16 @@ class CatchLogOptionalFields(BaseModel):
 
 
 class CatchLogCreate(CatchLogOptionalFields):
-    """建立一隻魚的紀錄，魚種與含時區的釣獲時間必填。"""
+    """建立一隻魚的紀錄；魚種可空，釣獲時間必須包含時區。"""
 
-    species_name: SpeciesName
+    species_id: UUID | None = None
     caught_at: AwareDatetime
 
 
 class CatchLogPatch(CatchLogOptionalFields):
     """只修改有傳入的欄位；選填值可用 null 清空，必填值不可清空。"""
 
-    species_name: SpeciesName | None = None
+    species_id: UUID | None = None
     caught_at: AwareDatetime | None = None
 
     @model_validator(mode="after")
@@ -53,9 +53,8 @@ class CatchLogPatch(CatchLogOptionalFields):
 
         if not self.model_fields_set:
             raise ValueError("At least one field must be supplied.")
-        for field in ("species_name", "caught_at"):
-            if field in self.model_fields_set and getattr(self, field) is None:
-                raise ValueError(f"{field} cannot be null.")
+        if "caught_at" in self.model_fields_set and self.caught_at is None:
+            raise ValueError("caught_at cannot be null.")
         return self
 
 
@@ -68,6 +67,15 @@ class CatchLogRecord(CatchLogCreate):
     user_id: UUID
     created_at: AwareDatetime
     updated_at: AwareDatetime
+    species: FishSpecies | None = None
+
+    @model_validator(mode="after")
+    def validate_species_relation(self) -> Self:
+        """關聯 ID 與嵌入資料必須一致，避免供應商異常被顯示成未指定魚種。"""
+
+        if self.species_id != (self.species.id if self.species else None):
+            raise ValueError("Species relation does not match species_id.")
+        return self
 
 
 class CatchLogPage(BaseModel):

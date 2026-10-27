@@ -12,6 +12,8 @@ from app.catch_logs.schemas import CatchLogCreate, CatchLogPage, CatchLogPatch, 
 from app.catch_logs.submission_schemas import SubmissionResult
 from app.catch_logs.supabase_repository import SupabaseCatchLogsRepository
 from app.db.errors import DatabaseUnavailableError
+from app.fish_species.schemas import SpeciesSelectionError
+from app.fish_species.supabase_repository import SupabaseFishSpeciesRepository
 from app.storage.client import StorageUnavailableError
 
 logger = logging.getLogger(__name__)
@@ -24,11 +26,24 @@ class CatchLogNotFoundError(RuntimeError):
 class CatchLogService:
     """處理一筆代表一隻魚的私人紀錄，將資料存取委派給 Supabase repository。"""
 
-    def __init__(self, repository: SupabaseCatchLogsRepository, photos: CatchPhotoService) -> None:
+    def __init__(
+        self, repository: SupabaseCatchLogsRepository, photos: CatchPhotoService,
+        species: SupabaseFishSpeciesRepository,
+    ) -> None:
         """注入具體 repository，service 不自行讀取連線設定或建立傳輸 client。"""
 
         self._repository = repository
         self._photos = photos
+        self._species = species
+
+    async def _validate_species(self, species_id: UUID | None) -> None:
+        """選填不查目錄；有選擇時僅接受存在且有效的官方魚種。"""
+
+        if species_id is None:
+            return
+        species = await self._species.get_by_id(species_id)
+        if species is None or not species.is_active:
+            raise SpeciesSelectionError("Select an available fish species or leave it blank.")
 
     async def create_with_photos(
         self,
@@ -40,6 +55,10 @@ class CatchLogService:
     ) -> CatchLogRecord:
         """先驗證全部內容，再建立隱藏草稿、上傳，最後以單筆 DB 交易一起發布。"""
 
+        # 已發布的相同提交仍可重播；魚種後來停用不能把原成功變成失敗。
+        receipt = await self._repository.get_submission(user_id, submission_id)
+        if not receipt or receipt.get("status") != "ready":
+            await self._validate_species(payload.species_id)
         photos_service = self._photos
         prepared, hashes = await photos_service.validate_and_prepare(files)
         values = payload.model_dump(mode="json")
@@ -151,6 +170,7 @@ class CatchLogService:
     async def create(self, user_id: UUID, payload: CatchLogCreate) -> CatchLogRecord:
         """只接受白名單欄位，擁有者固定由已驗證的登入身分決定。"""
 
+        await self._validate_species(payload.species_id)
         return await self._repository.create(user_id, payload.model_dump(mode="json"))
 
     async def list_for_user(self, user_id: UUID, *, limit: int, offset: int) -> CatchLogPage:
@@ -174,6 +194,10 @@ class CatchLogService:
     ) -> CatchLogRecord:
         """保留未傳入欄位，僅將明確提交的選填 null 寫入以清空資料。"""
 
+        if "species_id" in payload.model_fields_set:
+            existing = await self.get_for_user(user_id, log_id)
+            if payload.species_id != existing.species_id:
+                await self._validate_species(payload.species_id)
         record = await self._repository.update_for_user(
             user_id,
             log_id,

@@ -6,10 +6,12 @@ from pydantic import ValidationError
 from app.catch_logs.schemas import CatchLogRecord
 from app.db.client import SupabaseRestClient
 from app.db.errors import DatabaseUnavailableError
+from app.fish_species.supabase_repository import SPECIES_COLUMNS
 
 SELECT_COLUMNS = (
-    "id,user_id,species_name,caught_at,length_cm,weight_g,"
-    "fishing_method,notes,created_at,updated_at"
+    "id,user_id,species_id,caught_at,length_cm,weight_g,"
+    "fishing_method,notes,created_at,updated_at,"
+    f"species:fish_species({SPECIES_COLUMNS})"
 )
 
 
@@ -223,8 +225,13 @@ class SupabaseCatchLogsRepository:
                 "p_log_id": str(log_id),
             },
         )
-        rows = self._parse_rows([row])
-        return rows[0]
+        if not isinstance(row, dict) or str(row.get("id")) != str(log_id):
+            raise DatabaseUnavailableError("Invalid publication response.")
+        # RPC 回傳基礎 row；另外讀取關聯，與一般 GET/POST 保持同一 response 格式。
+        record = await self.get_for_user(user_id, log_id)
+        if record is None:
+            raise DatabaseUnavailableError("Published catch could not be loaded.")
+        return record
 
     async def claim_cleanup(
         self,

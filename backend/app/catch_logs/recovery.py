@@ -8,6 +8,7 @@ from fastapi import FastAPI
 from app.catch_logs.dependencies import get_catch_logs_repository, get_catch_photo_service
 from app.catch_logs.service import CatchLogService
 from app.core.config import get_settings
+from app.fish_species.dependencies import get_fish_species_repository
 
 logger = logging.getLogger(__name__)
 
@@ -20,7 +21,8 @@ async def retry_cleanup() -> None:
         await asyncio.sleep(settings.catch_cleanup_interval_seconds)
         try:
             service = CatchLogService(
-                get_catch_logs_repository(settings), get_catch_photo_service(settings)
+                get_catch_logs_repository(settings), get_catch_photo_service(settings),
+                get_fish_species_repository(settings),
             )
             results = await service.recover_pending()
             if any(results.values()):

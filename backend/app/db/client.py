@@ -4,7 +4,11 @@ from typing import Any
 import httpx
 
 from app.core.config import Settings
-from app.db.errors import DatabaseConfigurationError, DatabaseUnavailableError
+from app.db.errors import (
+    DatabaseConfigurationError,
+    DatabaseConstraintError,
+    DatabaseUnavailableError,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -74,6 +78,12 @@ class SupabaseRestClient:
                 "Supabase request failed: provider=database category=http status=%s",
                 response.status_code,
             )
+            try:
+                failure = response.json()
+            except ValueError:
+                failure = None
+            if isinstance(failure, dict) and failure.get("code") == "23514":
+                raise DatabaseConstraintError(str(failure.get("message", "")))
             raise DatabaseUnavailableError(
                 f"Supabase request failed with HTTP {response.status_code}."
             )

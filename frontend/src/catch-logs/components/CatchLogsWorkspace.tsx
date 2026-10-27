@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { HttpStatusError, NetworkRequestError, RequestTimeoutError } from '../../api/http.ts'
+import { fishSpeciesName } from '../../fish-species/lib/presentation.ts'
 import { deleteCatchLog, updateCatchLog } from '../api/catchLogApi.ts'
 import type { CatchLogSubmission } from '../hooks/useCatchLogSubmission.ts'
 import type { CatchLog, CatchLogInput } from '../api/catchLogTypes.ts'
@@ -60,6 +61,7 @@ export function CatchLogsWorkspace(props: { apiBaseUrl: string; onUnauthorized: 
     if (error instanceof HttpStatusError && error.status === 401) props.onUnauthorized()
     else if (error instanceof RequestTimeoutError) setActionError('catchLogs.actionTimeout')
     else if (error instanceof NetworkRequestError) setActionError('catchLogs.actionNetwork')
+    else if (error instanceof HttpStatusError && error.status === 422 && error.responseText.includes('invalid_species')) setActionError('fishSpecies.invalidSelection')
     else setActionError(error instanceof HttpStatusError && error.status === 404 ? 'catchLogs.notFound'
       : error instanceof HttpStatusError && error.status === 422 ? 'catchLogs.invalidInput' : 'catchLogs.actionFailed')
   }
@@ -107,7 +109,7 @@ export function CatchLogsWorkspace(props: { apiBaseUrl: string; onUnauthorized: 
       </div>
       {notice ? <p role="status" className="text-sm text-(--fs-green-soft)">{t(notice)}</p> : null}
       {view.mode === 'create' || view.mode === 'edit' ? (
-        <CatchLogForm key={view.mode === 'edit' ? view.record.id : `new-${submission.revision}`} record={view.mode === 'edit' ? view.record : undefined} busy={busy || (view.mode === 'create' && submission.unresolved)} error={actionError ? t(actionError) : null} onSubmit={save} onCancel={close} />
+        <CatchLogForm key={view.mode === 'edit' ? view.record.id : `new-${submission.revision}`} apiBaseUrl={props.apiBaseUrl} onUnauthorized={props.onUnauthorized} record={view.mode === 'edit' ? view.record : undefined} busy={busy || (view.mode === 'create' && submission.unresolved)} error={actionError ? t(actionError) : null} onSubmit={save} onCancel={close} />
       ) : null}
       {view.mode === 'detail' ? (
         detail.status === 'ready' && detail.data?.id === view.id ? <CatchLogDetails key={view.id} apiBaseUrl={props.apiBaseUrl} onUnauthorized={props.onUnauthorized} onTimeChanged={() => { retry(); refresh() }} record={detail.data} busy={busy} error={actionError ? t(actionError) : null} onEdit={() => open({ mode: 'edit', record: detail.data! })} onDelete={remove} onClose={close} />
@@ -117,8 +119,8 @@ export function CatchLogsWorkspace(props: { apiBaseUrl: string; onUnauthorized: 
         : page.status === 'error' ? <div className="grid gap-3"><p role="alert" className="text-sm text-(--fs-muted)">{t('catchLogs.loadFailed')}</p><button type="button" onClick={refresh} className={`${buttonClass} w-fit`}>{t('catchLogs.retry')}</button></div>
           : page.data?.items.length === 0 ? <p className="rounded-xl bg-black/15 p-4 text-sm text-(--fs-muted)">{t('catchLogs.empty')}</p>
             : <ul className="grid min-w-0 gap-2">{page.data?.items.map((record) => (
-              <li key={record.id}><button type="button" disabled={busy || view.mode === 'create' || view.mode === 'edit'} aria-label={t('catchLogs.viewRecord', { species: record.species_name, time: formatCaughtAt(record.caught_at, i18n.language) })} onClick={() => open({ mode: 'detail', id: record.id })} className="grid min-h-16 w-full min-w-0 gap-1 rounded-xl border border-white/10 bg-white/4 p-3 text-left hover:border-white/30 disabled:opacity-50">
-                <span className="break-words font-semibold">{record.species_name}</span><time dateTime={record.caught_at} className="text-xs text-(--fs-muted)">{formatCaughtAt(record.caught_at, i18n.language)}</time>
+              <li key={record.id}><button type="button" disabled={busy || view.mode === 'create' || view.mode === 'edit'} aria-label={t('catchLogs.viewRecord', { species: fishSpeciesName(record.species, i18n.language, t('fishSpecies.unspecified')), time: formatCaughtAt(record.caught_at, i18n.language) })} onClick={() => open({ mode: 'detail', id: record.id })} className="grid min-h-16 w-full min-w-0 gap-1 rounded-xl border border-white/10 bg-white/4 p-3 text-left hover:border-white/30 disabled:opacity-50">
+                <span className="break-words font-semibold">{fishSpeciesName(record.species, i18n.language, t('fishSpecies.unspecified'))}</span><time dateTime={record.caught_at} className="text-xs text-(--fs-muted)">{formatCaughtAt(record.caught_at, i18n.language)}</time>
                 {record.fishing_method ? <span className="text-xs text-(--fs-green-soft)">{t(`catchLogs.methods.${record.fishing_method}`)}</span> : null}
               </button></li>
             ))}</ul>}

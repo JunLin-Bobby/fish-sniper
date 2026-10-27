@@ -12,6 +12,7 @@ import httpx
 from app.catch_logs.dependencies import get_catch_logs_repository, get_catch_photo_service
 from app.catch_logs.photo_service import CatchPhotoService
 from app.catch_logs.service import CatchLogService
+from app.fish_species.dependencies import get_fish_species_repository
 from tests.api.test_catch_logs import BASE_PAYLOAD, USER_A, USER_B, auth, catch_client
 from tests.api.test_catch_photos import image_bytes, submit
 
@@ -122,6 +123,7 @@ def test_expiry_worker_covers_reservations_without_a_log(catch_client):
     service = CatchLogService(
         client.app.dependency_overrides[get_catch_logs_repository](),
         client.app.dependency_overrides[get_catch_photo_service](),
+        client.app.dependency_overrides[get_fish_species_repository](),
     )
     asyncio.run(service.recover_pending())
     assert store.receipts["expired"]["status"] == "failed"

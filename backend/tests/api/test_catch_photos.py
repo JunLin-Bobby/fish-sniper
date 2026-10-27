@@ -12,6 +12,7 @@ from app.catch_logs.photo_processing import prepare_photo
 from app.catch_logs.photo_schemas import CatchPhotoValidationError
 from app.catch_logs.service import CatchLogService
 from app.core.config import Settings
+from app.fish_species.dependencies import get_fish_species_repository
 from tests.api.test_catch_logs import BASE_PAYLOAD, USER_B, auth, catch_client  # noqa: F401
 
 
@@ -65,7 +66,7 @@ def test_photo_submission_publishes_all_and_is_idempotent(catch_client):
         settings,
         photos=photos,
         submission_id=submission_id,
-        payload={**BASE_PAYLOAD, "species_name": "different"},
+        payload={**BASE_PAYLOAD, "notes": "different"},
     )
     assert changed.status_code == 409
     path = f"/api/v1/catch-logs/{record['id']}/photos"
@@ -135,6 +136,7 @@ def test_cleanup_command_retries_storage_failure(catch_client):
     service = CatchLogService(
         client.app.dependency_overrides[get_catch_logs_repository](),
         client.app.dependency_overrides[get_catch_photo_service](),
+        client.app.dependency_overrides[get_fish_species_repository](),
     )
     failed = asyncio.run(service.recover_pending())
     assert failed["errors"] == 1 and store.objects
@@ -172,7 +174,7 @@ def test_all_validation_happens_before_database_draft(catch_client):
     for files in ([image_bytes(), b"not an image"], [image_bytes()] * 3):
         assert submit(client, settings, photos=files).status_code in (400, 422)
     assert (
-        submit(client, settings, payload={**BASE_PAYLOAD, "species_name": " "}).status_code == 422
+        submit(client, settings, payload={**BASE_PAYLOAD, "species_id": " "}).status_code == 422
     )
     assert not store.rows and not store.objects
 

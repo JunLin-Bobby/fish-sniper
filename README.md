@@ -145,6 +145,9 @@ the following migrations, in order, to the target Supabase project:
 1. `supabase/migrations/202609240001_create_users.sql` (existing users setup).
 2. `supabase/migrations/202610200001_create_catch_logs.sql` (new private catch logs).
 3. `supabase/migrations/202610220001_catch_log_photos.sql` (private photos and transactional publication).
+4. `supabase/migrations/202610260001_submission_recovery.sql` (durable submission deadlines and recovery).
+5. `supabase/migrations/202610270001_fish_species_catalog.sql` (official species catalog; clears old species names).
+6. `supabase/migrations/202610270002_rename_bass_display_names.sql` (rename Chinese bass labels; keep IDs and English names).
 
 For an existing project, apply only the migrations not already run, in order,
 in the Supabase SQL Editor or your migration workflow.
@@ -167,11 +170,26 @@ CI: `.github/workflows/ci.yml` runs backend lint/tests, frontend HTTP/date tests
 
 ## Private catch logs (Phase 2B)
 
-Species and catch time are required. Length (cm), weight (g), fishing method and
-notes are optional. Supported methods are lure, qian-da, bottom, hand-pole, fly
+Catch time is required. Species is optional and selected from the owner-maintained
+catalog, never free text. Length (cm), weight (g), fishing method and notes are
+optional. Supported methods are lure, qian-da, bottom, hand-pole, fly
 fishing and other. Measurements must be finite and greater than zero; notes are
 limited to 2,000 characters. Catch time is entered and displayed in the device's
 time zone and sent with an explicit UTC offset/instant, independently of forecast dates.
+
+`GET /api/v1/fish-species` requires a FishSniper Bearer token and returns the active
+bilingual catalog. Create/PATCH bodies use nullable `species_id`; responses include
+the joined `species` object for localized labels. Unknown/inactive new selections
+return 422; unchanged historical associations remain editable. Names and one optional
+Chinese alias are searchable in the UI. Catalog failure does not block saving with
+no species. No catalog write API or admin UI is provided.
+
+**Migration 5 intentionally removes every old free-text species name**, as approved
+by the owner. It retains all catches, photos, metadata and submission receipts, and
+leaves old `species_id` values null. Pause uploads, back up the database, apply only
+unapplied migrations, and deploy the matching backend/frontend together; stale tabs
+must refresh. Do not rerun old creation scripts or reset the hosted database.
+See [species catalog review and deployment](docs/fish-species-catalog.md).
 
 All five `/api/v1/catch-logs` endpoints require a FishSniper Bearer token. The
 backend supplies `user_id`; clients cannot override it or submit system fields.
@@ -242,8 +260,9 @@ Backend logs distinguish upstream timeout types without logging secrets or file 
 
 Run frontend HTTP and date tests with `cd frontend && npm test` (Node 22.6+).
 Database constraint/grant checks are in `supabase/tests/catch_logs.sql`; run these
-only against a disposable test database. Apply all four migrations first; also run
-`supabase/tests/catch_log_photos.sql` and `supabase/tests/submission_recovery.sql`.
+only against a disposable test database. Apply all six migrations first; also run
+`supabase/tests/catch_log_photos.sql`, `supabase/tests/submission_recovery.sql`, and
+`supabase/tests/fish_species.sql`.
 See [upload recovery review](docs/catch-log-upload-recovery.md) for the code path,
 deadline/locking rules and deployment instructions. Hosted migrations are not
 automatically applied by development tests.

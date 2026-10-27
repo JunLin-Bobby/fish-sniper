@@ -4,10 +4,11 @@ begin;
 insert into public.users (id, google_sub, email)
 values ('b0000000-0000-0000-0000-000000000001', 'catch-sql-test', 'catch-test@example.invalid');
 
-insert into public.catch_logs (id, user_id, species_name, caught_at, fishing_method)
+insert into public.catch_logs (id, user_id, species_id, caught_at, fishing_method)
 values (
     'c0000000-0000-0000-0000-000000000001',
-    'b0000000-0000-0000-0000-000000000001', 'Bass', '2026-10-20T00:00:00Z', 'lure'
+    'b0000000-0000-0000-0000-000000000001',
+    'f1000000-0000-4000-8000-000000000001', '2026-10-20T00:00:00Z', 'lure'
 );
 
 -- 驗證 grants 與 RLS，即使建立表的環境沒有 Supabase 自動 default grants 也能使用。
@@ -29,12 +30,12 @@ begin
 end;
 $$;
 
--- 驗證資料庫本身拒絕空魚種、非正數、NaN、Infinity、未知釣法及不存在的 user。
+-- 驗證資料庫拒絕不存在的魚種、非正數、NaN、Infinity、未知釣法及不存在的 user。
 do $$
 begin
     begin
-        update public.catch_logs set species_name = ' ';
-        raise exception 'Blank species accepted';
+        update public.catch_logs set species_id = 'f1000000-0000-4000-8000-999999999999';
+        raise exception 'Unknown species accepted';
     exception when check_violation then null;
     end;
     begin
@@ -77,10 +78,10 @@ $$;
 
 -- 驗證 backend role 可使用明確授權的 CRUD，且 trigger 自動維護 updated_at。
 set local role service_role;
-insert into public.catch_logs (id, user_id, species_name, caught_at)
+insert into public.catch_logs (id, user_id, caught_at)
 values (
     'c0000000-0000-0000-0000-000000000002',
-    'b0000000-0000-0000-0000-000000000001', 'Trout', '2026-10-19T00:00:00Z'
+    'b0000000-0000-0000-0000-000000000001', '2026-10-19T00:00:00Z'
 );
 update public.catch_logs
 set length_cm = 30, weight_g = null, notes = null, updated_at = '2000-01-01T00:00:00Z'

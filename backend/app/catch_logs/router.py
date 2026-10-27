@@ -14,6 +14,7 @@ from app.catch_logs.schemas import CatchLogCreate, CatchLogPage, CatchLogPatch, 
 from app.catch_logs.submission_schemas import SubmissionResult
 from app.core.config import Settings, get_settings
 from app.db.errors import DatabaseUnavailableError
+from app.fish_species.schemas import SpeciesSelectionError
 
 router = APIRouter(prefix="/api/v1/catch-logs", tags=["catch-logs"])
 
@@ -95,6 +96,8 @@ async def create_catch_log_with_photos(
     except Exception as error:
         # Only our new attempt can fail; replay validation must never change committed success.
         result = await service.fail_attempt(current_user.id, submission_key, attempt_id)
+        if isinstance(error, SpeciesSelectionError):
+            raise HTTPException(422, detail={"code": "invalid_species"}) from error
         if isinstance(error, (ValidationError, ValueError)):
             raise HTTPException(422, detail="Invalid catch form or photos.") from error
         if isinstance(error, TimeoutError):

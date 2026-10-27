@@ -7,7 +7,7 @@ insert into public.users (id, google_sub, email) values
 -- Force an error AFTER child photos were updated to demonstrate transaction rollback.
 create function pg_temp.reject_test_publish() returns trigger language plpgsql as $$
 begin
-    if new.status = 'ready' and new.species_name = 'force-publish-failure' then
+    if new.status = 'ready' and new.notes = 'force-publish-failure' then
         raise check_violation;
     end if;
     return new;
@@ -24,7 +24,7 @@ declare
     log_id uuid := '20000000-0000-0000-0000-000000000001';
     photo_id uuid := '30000000-0000-0000-0000-000000000001';
     submission_id uuid := '40000000-0000-0000-0000-000000000001';
-    payload jsonb := '{"species_name":"Bass","caught_at":"2026-10-22T08:00:00Z"}';
+    payload jsonb := '{"species_id":"f1000000-0000-4000-8000-000000000001","caught_at":"2026-10-22T08:00:00Z"}';
     manifest jsonb;
     result jsonb;
 begin
@@ -54,7 +54,7 @@ begin
     if not public.mark_catch_photo_uploaded(owner_id, log_id, photo_id) then
         raise exception 'Upload mark failed';
     end if;
-    update public.catch_logs set species_name = 'force-publish-failure' where id = log_id;
+    update public.catch_logs set notes = 'force-publish-failure' where id = log_id;
     begin
         perform public.publish_catch_submission(owner_id, log_id);
         raise exception 'Forced publish failure did not execute';
@@ -67,7 +67,7 @@ begin
             <> 'pending' then
         raise exception 'Partial publication was not rolled back';
     end if;
-    update public.catch_logs set species_name = 'Bass' where id = log_id;
+    update public.catch_logs set notes = null where id = log_id;
     result := public.publish_catch_submission(owner_id, log_id);
     if result->>'status' <> 'ready'
         or (select status from public.catch_log_photos where id = photo_id) <> 'ready' then

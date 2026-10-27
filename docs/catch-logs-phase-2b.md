@@ -55,7 +55,7 @@ Minimal create body:
 
 ```json
 {
-  "species_name": "大口黑鱸",
+  "species_name": "大嘴黑鱸",
   "caught_at": "2026-10-20T07:30:00+08:00"
 }
 ```

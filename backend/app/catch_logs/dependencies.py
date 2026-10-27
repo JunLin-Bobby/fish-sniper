@@ -11,7 +11,13 @@ from app.catch_logs.supabase_photo_repository import SupabaseCatchPhotoRepositor
 from app.catch_logs.supabase_repository import SupabaseCatchLogsRepository
 from app.core.config import Settings, get_settings
 from app.db.client import create_supabase_rest_client
-from app.db.errors import DatabaseConfigurationError, DatabaseUnavailableError
+from app.db.errors import (
+    DatabaseConfigurationError,
+    DatabaseConstraintError,
+    DatabaseUnavailableError,
+)
+from app.fish_species.dependencies import FishSpeciesRepositoryDependency
+from app.fish_species.schemas import SpeciesSelectionError
 from app.storage.client import StorageUnavailableError, SupabaseStorageClient
 
 logger = logging.getLogger(__name__)
@@ -49,11 +55,14 @@ def get_catch_photo_service(
 def get_catch_log_service(
     repository: Annotated[SupabaseCatchLogsRepository, Depends(get_catch_logs_repository)],
     photos: Annotated[CatchPhotoService, Depends(get_catch_photo_service)],
+    species: FishSpeciesRepositoryDependency,
 ) -> Iterator[CatchLogService]:
     """提供 service 並統一轉換端點執行期間的業務與資料庫錯誤，不洩漏私人資料。"""
 
     try:
-        yield CatchLogService(repository, photos)
+        yield CatchLogService(repository, photos, species)
+    except SpeciesSelectionError as error:
+        raise HTTPException(422, detail={"code": "invalid_species"}) from error
     except CatchLogNotFoundError as error:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Catch log not found."
@@ -62,6 +71,11 @@ def get_catch_log_service(
         raise HTTPException(422, detail=str(error)) from error
     except CatchSubmissionConflict as error:
         raise HTTPException(409, detail={"code": "submission_" + str(error)}) from error
+    except DatabaseConstraintError as error:
+        if error.constraint_message == "catch_logs_species_not_selectable":
+            raise HTTPException(422, detail={"code": "invalid_species"}) from error
+        logger.warning("Catch request failed: category=database_constraint")
+        raise HTTPException(503, detail="Catch logs are temporarily unavailable.") from error
     except (DatabaseUnavailableError, StorageUnavailableError) as error:
         logger.warning(
             "Catch request failed: category=%s status=%s",

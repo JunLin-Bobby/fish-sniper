@@ -14,6 +14,8 @@ from app.catch_logs.supabase_photo_repository import SupabaseCatchPhotoRepositor
 from app.catch_logs.supabase_repository import SupabaseCatchLogsRepository
 from app.core.config import Settings, get_settings
 from app.db.client import SupabaseRestClient
+from app.fish_species.dependencies import get_fish_species_repository
+from app.fish_species.supabase_repository import SupabaseFishSpeciesRepository
 from app.main import create_app
 from app.storage.client import SupabaseStorageClient
 from app.users.dependencies import get_users_repository
@@ -22,7 +24,8 @@ from tests.fakes import InMemoryUsersRepository
 
 USER_A = UserRecord(id=uuid4(), google_sub="catch-test-a", email="a@example.com")
 USER_B = UserRecord(id=uuid4(), google_sub="catch-test-b", email="b@example.com")
-BASE_PAYLOAD = {"species_name": "大口黑鱸", "caught_at": "2026-10-20T07:30:00+08:00"}
+SPECIES_ID = "f1000000-0000-4000-8000-000000000001"
+BASE_PAYLOAD = {"species_id": SPECIES_ID, "caught_at": "2026-10-20T07:30:00+08:00"}
 
 
 class PostgrestCatchStore:
@@ -44,6 +47,18 @@ class PostgrestCatchStore:
         self.fail_cleanup = False
         self.fail_publish = False
         self.lose_publish_response = False
+        self.reject_species_write = False
+        self.species = {
+            SPECIES_ID: {
+                "id": SPECIES_ID, "name_zh_tw": "大嘴黑鱸", "name_en": "Largemouth bass",
+                "alias_zh_tw": None, "is_active": True,
+            }
+        }
+
+    def with_species(self, row: dict[str, Any]) -> dict[str, Any]:
+        """模擬 PostgREST 外鍵嵌入，讀取時即時顯示名稱與停用狀態。"""
+
+        return {**row, "species": self.species.get(row.get("species_id"))}
 
     def handle(self, request: httpx.Request) -> httpx.Response:
         """以 request 的 owner filter 實際篩選資料，並保留 JSON 值而不執行任何 SQL。"""
@@ -58,6 +73,13 @@ class PostgrestCatchStore:
             return self.storage(request)
         if "/rpc/" in request.url.path:
             return self.rpc(request)
+        if request.url.path == "/rest/v1/fish_species":
+            rows = list(self.species.values())
+            if request.url.params.get("is_active") == "eq.true":
+                rows = [row for row in rows if row["is_active"]]
+            if "id" in request.url.params:
+                rows = [row for row in rows if row["id"] == request.url.params["id"][3:]]
+            return httpx.Response(200, json=rows)
         if request.url.path == "/rest/v1/catch_log_submissions":
             key = request.url.params["user_id"][3:] + request.url.params["submission_id"][3:]
             receipt = self.receipts.get(key)
@@ -94,9 +116,14 @@ class PostgrestCatchStore:
         now = (datetime(2026, 10, 20, tzinfo=UTC) + timedelta(seconds=self.tick)).isoformat()
         if request.method == "POST":
             payload = json.loads(request.content)
+            if self.reject_species_write:
+                return httpx.Response(400, json={
+                    "code": "23514", "message": "catch_logs_species_not_selectable",
+                })
             assert "id" not in payload and "created_at" not in payload
             row = {
                 "status": "ready",
+                "species_id": None,
                 **payload,
                 "id": str(uuid4()),
                 "created_at": now,
@@ -104,7 +131,7 @@ class PostgrestCatchStore:
             }
             self.rows[row["id"]] = row
             assert request.headers["prefer"] == "return=representation"
-            return httpx.Response(201, json=[row])
+            return httpx.Response(201, json=[self.with_species(row)])
 
         params = request.url.params
         if params.get("status") == "neq.ready":
@@ -142,7 +169,7 @@ class PostgrestCatchStore:
         if "limit" in params:
             offset, limit = int(params.get("offset", "0")), int(params["limit"])
             rows = rows[offset : offset + limit]
-        return httpx.Response(200, json=rows)
+        return httpx.Response(200, json=[self.with_species(row) for row in rows])
 
     def storage(self, request: httpx.Request) -> httpx.Response:
         """模擬真正 Storage HTTP 邊界，支援部分上傳、簽署及清理失敗。"""
@@ -355,6 +382,13 @@ def catch_client() -> tuple[TestClient, Settings, PostgrestCatchStore]:
     app.dependency_overrides[get_users_repository] = override_users
     app.dependency_overrides[get_catch_logs_repository] = override_catches
 
+    def override_species() -> SupabaseFishSpeciesRepository:
+        """魚種查詢也走同一個 MockTransport，不讀遠端資料庫。"""
+
+        return SupabaseFishSpeciesRepository(repository._client)
+
+    app.dependency_overrides[get_fish_species_repository] = override_species
+
     def override_photos() -> CatchPhotoService:
         """保留真實照片 service，只替換 Data API 與 Storage 的網路。"""
 
@@ -391,7 +425,6 @@ def test_catch_log_crud_and_optional_field_clearing(catch_client: tuple) -> None
         headers=headers,
         json={
             **BASE_PAYLOAD,
-            "species_name": "  大口黑鱸  ",
             "length_cm": 32.5,
             "weight_g": 900,
             "fishing_method": "fly_fishing",
@@ -401,7 +434,7 @@ def test_catch_log_crud_and_optional_field_clearing(catch_client: tuple) -> None
     assert response.status_code == 201
     record = response.json()
     assert record["user_id"] == str(USER_A.id)
-    assert record["species_name"] == "大口黑鱸" and record["notes"] == "released"
+    assert record["species"]["name_zh_tw"] == "大嘴黑鱸" and record["notes"] == "released"
     path = f"/api/v1/catch-logs/{record['id']}"
     assert client.get(path, headers=headers).json() == record
     updated = client.patch(path, headers=headers, json={"length_cm": None, "notes": " "})
@@ -426,9 +459,9 @@ def test_users_cannot_read_edit_or_delete_other_users_catches(catch_client: tupl
     other = auth(settings, USER_B)
     assert client.get("/api/v1/catch-logs", headers=other).json()["items"] == []
     assert client.get(path, headers=other).status_code == 404
-    assert client.patch(path, headers=other, json={"species_name": "stolen"}).status_code == 404
+    assert client.patch(path, headers=other, json={"species_id": None}).status_code == 404
     assert client.delete(path, headers=other).status_code == 404
-    assert store.rows[record["id"]]["species_name"] == BASE_PAYLOAD["species_name"]
+    assert store.rows[record["id"]]["species_id"] == BASE_PAYLOAD["species_id"]
 
 
 def test_list_paginates_with_stable_tie_breaker_and_has_more(catch_client: tuple) -> None:
@@ -473,9 +506,9 @@ def test_all_catch_routes_require_valid_login(catch_client: tuple, method: str, 
 @pytest.mark.parametrize(
     "change",
     [
-        {"species_name": "   "},
-        {"species_name": "x" * 101},
-        {"species_name": None},
+        {"species_id": "   "},
+        {"species_id": "not-a-uuid"},
+        {"species_name": "free text"},
         {"caught_at": "2026-10-20T07:30:00"},
         {"caught_at": "invalid"},
         {"caught_at": None},
@@ -509,7 +542,7 @@ def test_create_rejects_invalid_or_out_of_scope_fields(catch_client: tuple, chan
     "payload",
     [
         {},
-        {"species_name": None},
+        {"species_id": "invalid"},
         {"caught_at": None},
         {"user_id": str(USER_B.id)},
         {"created_at": "2026-10-20T00:00:00Z"},
@@ -556,7 +589,8 @@ def test_sql_like_notes_are_sent_as_json_data(catch_client: tuple) -> None:
         "/api/v1/catch-logs", headers=auth(settings), json={**BASE_PAYLOAD, "notes": notes}
     )
     assert response.status_code == 201 and response.json()["notes"] == notes
-    assert json.loads(store.requests[0].content)["notes"] == notes
+    write = next(request for request in store.requests if request.method == "POST")
+    assert json.loads(write.content)["notes"] == notes
     assert notes not in str(store.requests[0].url)
 
 

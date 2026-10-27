@@ -1,5 +1,6 @@
-import { useId, useRef, useEffect, useState, type FormEvent } from 'react'
+import { useId, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
+import { FishSpeciesPicker } from '../../fish-species/components/FishSpeciesPicker.tsx'
 import { fishingMethods, type CatchLog, type CatchLogInput, type FishingMethod } from '../api/catchLogTypes.ts'
 import { toLocalDateTimeInput } from '../lib/catchLogPresentation.ts'
 import { CatchPhotoPicker } from './CatchPhotoPicker.tsx'
@@ -8,6 +9,8 @@ const inputClass = 'min-h-11 w-full rounded-lg border border-white/20 bg-[#07101
 
 // 新增表單一次提交文字與照片；既有紀錄保留文字編輯，不要求手動輸入座標。
 export function CatchLogForm(props: {
+  apiBaseUrl: string
+  onUnauthorized: () => void
   record?: CatchLog
   busy: boolean
   error: string | null
@@ -16,8 +19,7 @@ export function CatchLogForm(props: {
 }) {
   const { t } = useTranslation()
   const id = useId()
-  const speciesRef = useRef<HTMLInputElement>(null)
-  const [species, setSpecies] = useState(props.record?.species_name ?? '')
+  const [speciesId, setSpeciesId] = useState<string | null>(props.record?.species_id ?? null)
   const [initialTime] = useState(() => toLocalDateTimeInput(props.record?.caught_at ?? new Date()))
   const [caughtDate, setCaughtDate] = useState(initialTime.slice(0, 10))
   const [caughtTime, setCaughtTime] = useState(initialTime.slice(11))
@@ -29,9 +31,6 @@ export function CatchLogForm(props: {
   const [files, setFiles] = useState<File[]>([])
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
 
-  // 開啟表單後移動鍵盤焦點到魚種，讓手機與鍵盤使用者可直接輸入。
-  useEffect(() => { speciesRef.current?.focus() }, [])
-
   // 驗證必要與數值欄位，將裝置本地時間轉成明確時間點後交給 API。
   async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault()
@@ -39,14 +38,14 @@ export function CatchLogForm(props: {
     const caught = new Date(`${caughtDate}T${caughtTime}`)
     const lengthValue = length === '' ? null : Number(length)
     const weightValue = weight === '' ? null : Number(weight)
-    if (!species.trim() || !caughtDate || !caughtTime || Number.isNaN(caught.getTime()) ||
+    if (!caughtDate || !caughtTime || Number.isNaN(caught.getTime()) ||
       [lengthValue, weightValue].some((value) => value !== null && (!Number.isFinite(value) || value <= 0))) {
       setValidationError(true)
       return
     }
     setValidationError(false)
     await props.onSubmit({
-      species_name: species.trim(), caught_at: caught.toISOString(),
+      species_id: speciesId, caught_at: caught.toISOString(),
       length_cm: lengthValue, weight_g: weightValue,
       fishing_method: method || null, notes: notes.trim() || null,
     }, files)
@@ -57,10 +56,8 @@ export function CatchLogForm(props: {
       <h3 className="font-semibold">{t(props.record ? 'catchLogs.edit' : 'catchLogs.add')}</h3>
       <p className="text-sm text-(--fs-muted)">{t('catchLogs.formHint')}</p>
       <fieldset disabled={props.busy} className="grid min-w-0 gap-4 disabled:opacity-70 sm:grid-cols-2">
-        <div className="grid min-w-0 gap-2 text-sm">
-          <label htmlFor={`${id}-species`}>{t('catchLogs.species')}</label>
-          <input ref={speciesRef} id={`${id}-species`} required maxLength={100} value={species} onChange={(event) => setSpecies(event.target.value)} className={inputClass} />
-        </div>
+        <FishSpeciesPicker apiBaseUrl={props.apiBaseUrl} onUnauthorized={props.onUnauthorized}
+          value={speciesId} originalSpecies={props.record?.species} onChange={setSpeciesId} />
         <div className="grid min-w-0 gap-2 text-sm">
           <label htmlFor={`${id}-date`}>{t('catchLogs.caughtDate')}</label>
           <input id={`${id}-date`} type="date" required value={caughtDate} onChange={(event) => setCaughtDate(event.target.value)} className={`${inputClass} min-w-0`} />

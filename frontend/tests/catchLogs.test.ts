@@ -9,7 +9,7 @@ import { formatCaughtAt, toLocalDateTimeInput } from '../src/catch-logs/lib/catc
 
 const originalFetch = globalThis.fetch
 const input: CatchLogInput = {
-  species_name: '大口黑鱸', caught_at: '2026-10-20T07:30:00+08:00',
+  species_id: 'f1000000-0000-4000-8000-000000000001', caught_at: '2026-10-20T07:30:00+08:00',
   length_cm: null, weight_g: null, fishing_method: 'fly_fishing', notes: null,
 }
 Object.defineProperty(globalThis, 'window', {

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { fishSpeciesName } from '../../fish-species/lib/presentation.ts'
 import type { CatchLog } from '../api/catchLogTypes.ts'
 import { formatCaughtAt } from '../lib/catchLogPresentation.ts'
 import { CatchPhotoGallery } from './CatchPhotoGallery.tsx'
@@ -27,7 +28,7 @@ export function CatchLogDetails(props: {
 
   return (
     <article aria-label={t('catchLogs.details')} className="grid gap-4 rounded-xl border border-white/15 bg-black/15 p-3 sm:p-4">
-      <h3 className="break-words text-lg font-semibold">{props.record.species_name}</h3>
+      <h3 className="break-words text-lg font-semibold">{fishSpeciesName(props.record.species, i18n.language, t('fishSpecies.unspecified'))}</h3>
       <dl className="grid gap-3 sm:grid-cols-2">
         {rows.map(([label, value]) => <div key={label} className="min-w-0"><dt className="text-xs text-(--fs-muted)">{label}</dt><dd className="mt-1 break-words text-sm">{value}</dd></div>)}
       </dl>

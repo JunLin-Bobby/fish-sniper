@@ -1,8 +1,10 @@
+import type { FishSpecies } from '../../fish-species/api/fishSpeciesApi.ts'
+
 export const fishingMethods = ['lure', 'front_strike', 'bottom', 'hand_pole', 'fly_fishing', 'other'] as const
 export type FishingMethod = typeof fishingMethods[number]
 
 export type CatchLogInput = {
-  species_name: string
+  species_id: string | null
   caught_at: string
   length_cm: number | null
   weight_g: number | null
@@ -15,6 +17,7 @@ export type CatchLog = CatchLogInput & {
   user_id: string
   created_at: string
   updated_at: string
+  species: FishSpecies | null
 }
 
 export type CatchLogPage = {
