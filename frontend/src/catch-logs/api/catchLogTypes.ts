@@ -4,15 +4,17 @@ export const fishingMethods = ['lure', 'front_strike', 'bottom', 'hand_pole', 'f
 export type FishingMethod = typeof fishingMethods[number]
 
 export type CatchLogInput = {
-  species_id: string | null
+  species_id: string
   caught_at: string
   length_cm: number | null
   weight_g: number | null
-  fishing_method: FishingMethod | null
+  fishing_method: FishingMethod
   notes: string | null
 }
 
-export type CatchLog = CatchLogInput & {
+export type CatchLog = Omit<CatchLogInput, 'species_id' | 'fishing_method'> & {
+  species_id: string | null
+  fishing_method: FishingMethod | null
   id: string
   user_id: string
   created_at: string

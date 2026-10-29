@@ -25,7 +25,11 @@ from tests.fakes import InMemoryUsersRepository
 USER_A = UserRecord(id=uuid4(), google_sub="catch-test-a", email="a@example.com")
 USER_B = UserRecord(id=uuid4(), google_sub="catch-test-b", email="b@example.com")
 SPECIES_ID = "f1000000-0000-4000-8000-000000000001"
-BASE_PAYLOAD = {"species_id": SPECIES_ID, "caught_at": "2026-10-20T07:30:00+08:00"}
+UNKNOWN_SPECIES_ID = "f1000000-0000-4000-8000-000000000027"
+BASE_PAYLOAD = {
+    "species_id": SPECIES_ID, "fishing_method": "lure",
+    "caught_at": "2026-10-20T07:30:00+08:00",
+}
 
 
 class PostgrestCatchStore:
@@ -51,8 +55,12 @@ class PostgrestCatchStore:
         self.species = {
             SPECIES_ID: {
                 "id": SPECIES_ID, "name_zh_tw": "大嘴黑鱸", "name_en": "Largemouth bass",
-                "alias_zh_tw": None, "is_active": True,
-            }
+                "alias_zh_tw": None, "is_active": True, "is_unknown": False,
+            },
+            UNKNOWN_SPECIES_ID: {
+                "id": UNKNOWN_SPECIES_ID, "name_zh_tw": "不確定", "name_en": "Not sure",
+                "alias_zh_tw": None, "is_active": True, "is_unknown": True,
+            },
         }
 
     def with_species(self, row: dict[str, Any]) -> dict[str, Any]:
@@ -459,7 +467,7 @@ def test_users_cannot_read_edit_or_delete_other_users_catches(catch_client: tupl
     other = auth(settings, USER_B)
     assert client.get("/api/v1/catch-logs", headers=other).json()["items"] == []
     assert client.get(path, headers=other).status_code == 404
-    assert client.patch(path, headers=other, json={"species_id": None}).status_code == 404
+    assert client.patch(path, headers=other, json={"species_id": SPECIES_ID}).status_code == 404
     assert client.delete(path, headers=other).status_code == 404
     assert store.rows[record["id"]]["species_id"] == BASE_PAYLOAD["species_id"]
 
@@ -508,6 +516,7 @@ def test_all_catch_routes_require_valid_login(catch_client: tuple, method: str, 
     [
         {"species_id": "   "},
         {"species_id": "not-a-uuid"},
+        {"species_id": None},
         {"species_name": "free text"},
         {"caught_at": "2026-10-20T07:30:00"},
         {"caught_at": "invalid"},
@@ -518,6 +527,8 @@ def test_all_catch_routes_require_valid_login(catch_client: tuple, method: str, 
         {"weight_g": "NaN"},
         {"weight_g": -2},
         {"fishing_method": "invented"},
+        {"fishing_method": None},
+        {"fishing_method": "unknown"},
         {"notes": "x" * 2001},
         {"user_id": str(USER_B.id)},
         {"id": str(uuid4())},
@@ -543,6 +554,8 @@ def test_create_rejects_invalid_or_out_of_scope_fields(catch_client: tuple, chan
     [
         {},
         {"species_id": "invalid"},
+        {"species_id": None},
+        {"fishing_method": None},
         {"caught_at": None},
         {"user_id": str(USER_B.id)},
         {"created_at": "2026-10-20T00:00:00Z"},

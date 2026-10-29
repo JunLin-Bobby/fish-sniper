@@ -78,10 +78,11 @@ $$;
 
 -- 驗證 backend role 可使用明確授權的 CRUD，且 trigger 自動維護 updated_at。
 set local role service_role;
-insert into public.catch_logs (id, user_id, caught_at)
+insert into public.catch_logs (id, user_id, caught_at, species_id, fishing_method)
 values (
     'c0000000-0000-0000-0000-000000000002',
-    'b0000000-0000-0000-0000-000000000001', '2026-10-19T00:00:00Z'
+    'b0000000-0000-0000-0000-000000000001', '2026-10-19T00:00:00Z',
+    'f1000000-0000-4000-8000-000000000027', 'lure'
 );
 update public.catch_logs
 set length_cm = 30, weight_g = null, notes = null, updated_at = '2000-01-01T00:00:00Z'

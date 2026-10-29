@@ -13,7 +13,8 @@ class FishSpecies(BaseModel):
     name_en: str = Field(min_length=1)
     alias_zh_tw: str | None = None
     is_active: bool
+    is_unknown: bool = False
 
 
 class SpeciesSelectionError(ValueError):
-    """指定的魚種不存在或已停用，使用者可重新選擇或留空。"""
+    """指定的魚種不存在或已停用，使用者需重新選擇有效項目。"""

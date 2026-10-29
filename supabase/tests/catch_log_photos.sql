@@ -24,7 +24,7 @@ declare
     log_id uuid := '20000000-0000-0000-0000-000000000001';
     photo_id uuid := '30000000-0000-0000-0000-000000000001';
     submission_id uuid := '40000000-0000-0000-0000-000000000001';
-    payload jsonb := '{"species_id":"f1000000-0000-4000-8000-000000000001","caught_at":"2026-10-22T08:00:00Z"}';
+    payload jsonb := '{"species_id":"f1000000-0000-4000-8000-000000000001","fishing_method":"lure","caught_at":"2026-10-22T08:00:00Z"}';
     manifest jsonb;
     result jsonb;
 begin

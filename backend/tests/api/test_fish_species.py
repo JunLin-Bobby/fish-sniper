@@ -8,7 +8,13 @@ import pytest
 
 from app.catch_logs.supabase_repository import SupabaseCatchLogsRepository
 from app.db.errors import DatabaseUnavailableError
-from tests.api.test_catch_logs import BASE_PAYLOAD, SPECIES_ID, auth, catch_client
+from tests.api.test_catch_logs import (
+    BASE_PAYLOAD,
+    SPECIES_ID,
+    UNKNOWN_SPECIES_ID,
+    auth,
+    catch_client,
+)
 from tests.api.test_catch_photos import submit
 
 
@@ -26,7 +32,7 @@ def test_catalog_is_authenticated_read_only_and_excludes_inactive(catch_client):
     assert request.url.params["is_active"] == "eq.true"
     assert request.url.params["limit"] == "200"
     store.species[SPECIES_ID]["is_active"] = False
-    assert client.get(path, headers=auth(settings)).json() == []
+    assert client.get(path, headers=auth(settings)).json() == [store.species[UNKNOWN_SPECIES_ID]]
     assert client.post(path, headers=auth(settings), json={}).status_code == 405
 
 
@@ -41,27 +47,28 @@ def test_catalog_errors_are_not_reported_as_empty_success(catch_client, mode):
     assert response.json() == {"detail": "Fish species are temporarily unavailable."}
 
 
-@pytest.mark.parametrize("include_null", [False, True])
-def test_species_is_optional_on_creation_and_can_be_cleared(catch_client, include_null):
-    """省略或傳 null 均可新增；PATCH 可從已選魚種清空，時間等欄位維持原值。"""
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {},
+        {"caught_at": BASE_PAYLOAD["caught_at"]},
+        {"caught_at": BASE_PAYLOAD["caught_at"], "species_id": SPECIES_ID},
+        {"caught_at": BASE_PAYLOAD["caught_at"], "fishing_method": "lure"},
+        {**BASE_PAYLOAD, "species_id": None},
+        {**BASE_PAYLOAD, "fishing_method": None},
+        {**BASE_PAYLOAD, "fishing_method": ""},
+    ],
+)
+def test_required_fields_rejected_on_json_and_multipart(catch_client, payload):
+    """缺少核心選擇不能新增，含照片端點也不建立魚獲或上傳物件。"""
 
     client, settings, store = catch_client
-    payload = {"caught_at": BASE_PAYLOAD["caught_at"]}
-    if include_null:
-        payload["species_id"] = None
     response = client.post("/api/v1/catch-logs", headers=auth(settings), json=payload)
-    assert response.status_code == 201
-    record = response.json()
-    assert record["species_id"] is None and record["species"] is None
-    assert not any(request.url.path.endswith("/fish_species") for request in store.requests)
-    path = f"/api/v1/catch-logs/{record['id']}"
-    selected = client.patch(path, headers=auth(settings), json={"species_id": SPECIES_ID})
-    assert selected.status_code == 200
-    assert selected.json()["species"]["name_en"] == "Largemouth bass"
-    cleared = client.patch(path, headers=auth(settings), json={"species_id": None})
-    assert cleared.status_code == 200
-    assert cleared.json()["species"] is None and cleared.json()["species_id"] is None
-    assert cleared.json()["caught_at"] == record["caught_at"]
+    assert response.status_code == 422
+    assert not store.requests
+    assert submit(client, settings, payload=payload).status_code == 422
+    assert not store.rows and not store.objects
+    assert all(receipt["status"] == "failed" for receipt in store.receipts.values())
 
 
 @pytest.mark.parametrize("inactive", [False, True])
@@ -100,7 +107,11 @@ def test_deactivated_species_remains_readable_editable_and_replayable(catch_clie
     replay = submit(client, settings, submission_id=submission_id)
     assert replay.status_code == 201 and replay.json()["id"] == record["id"]
     assert store.upload_count == 1 and len(store.rows) == 1
-    assert client.patch(path, headers=auth(settings), json={"species_id": None}).status_code == 200
+    assert client.patch(path, headers=auth(settings), json={"species_id": None}).status_code == 422
+    replacement = client.patch(
+        path, headers=auth(settings), json={"species_id": UNKNOWN_SPECIES_ID}
+    )
+    assert replacement.status_code == 200
     reselected = client.patch(path, headers=auth(settings), json={"species_id": SPECIES_ID})
     assert reselected.status_code == 422
 
@@ -116,20 +127,51 @@ def test_database_species_race_maps_to_actionable_validation_error(catch_client)
     assert not store.rows
 
 
-def test_photo_submission_without_species_still_recovers_original_record(catch_client):
-    """魚種留空不影響照片發布、去重或以原識別碼恢復結果。"""
+def test_explicit_uncertain_species_preserves_submission_recovery(catch_client):
+    """主動選不確定與實際釣法能正常發布，原提交識別碼仍可恢復同一筆。"""
 
     client, settings, store = catch_client
     sid = uuid4()
     result = submit(
-        client, settings, submission_id=sid, payload={"caught_at": BASE_PAYLOAD["caught_at"]}
+        client,
+        settings,
+        submission_id=sid,
+        payload={**BASE_PAYLOAD, "species_id": UNKNOWN_SPECIES_ID},
     )
     assert result.status_code == 201
-    assert result.json()["species_id"] is None and result.json()["species"] is None
+    assert result.json()["species_id"] == UNKNOWN_SPECIES_ID
+    assert result.json()["species"]["is_unknown"] is True
+    assert result.json()["fishing_method"] == "lure"
     recovered = client.post(f"/api/v1/catch-logs/submissions/{sid}/resolve", headers=auth(settings))
     assert recovered.json()["status"] == "ready"
     assert recovered.json()["log_id"] == result.json()["id"]
     assert len(store.rows) == 1
+
+
+def test_legacy_null_fields_remain_readable_without_guessing_values(catch_client):
+    """舊紀錄的空值不冒充使用者選了不確定或其他釣法，仍能讀取與刪除。"""
+
+    client, settings, store = catch_client
+    created = client.post("/api/v1/catch-logs", headers=auth(settings), json=BASE_PAYLOAD).json()
+    store.rows[created["id"]].update(species_id=None, fishing_method=None)
+    path = f"/api/v1/catch-logs/{created['id']}"
+    record = client.get(path, headers=auth(settings)).json()
+    assert record["species_id"] is None and record["fishing_method"] is None
+    assert record["species"] is None
+    updated = client.patch(path, headers=auth(settings), json={"notes": "legacy note"})
+    assert updated.status_code == 200 and updated.json()["fishing_method"] is None
+    assert client.delete(path, headers=auth(settings)).status_code == 204
+
+
+@pytest.mark.parametrize("field", ["species_id", "fishing_method", "caught_at"])
+def test_patch_cannot_clear_core_fields(catch_client, field):
+    """部分更新可省略必填欄位，但不能明確清空既有核心值。"""
+
+    client, settings, store = catch_client
+    record = client.post("/api/v1/catch-logs", headers=auth(settings), json=BASE_PAYLOAD).json()
+    path = f"/api/v1/catch-logs/{record['id']}"
+    assert client.patch(path, headers=auth(settings), json={field: None}).status_code == 422
+    assert client.get(path, headers=auth(settings)).json() == record
 
 
 def test_lost_joined_read_after_publication_never_deletes_saved_photos(catch_client, monkeypatch):

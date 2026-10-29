@@ -6,6 +6,7 @@ export type FishSpecies = {
   name_en: string
   alias_zh_tw: string | null
   is_active: boolean
+  is_unknown: boolean
 }
 
 // 從已驗證的後端讀取官方目錄，不在前端維護另一份魚種清單。

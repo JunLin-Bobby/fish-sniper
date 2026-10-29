@@ -38,7 +38,7 @@ def submit(client, settings, *, photos=None, submission_id=None, payload=None):
         "/api/v1/catch-logs/with-photos",
         headers={**auth(settings), "Idempotency-Key": str(submission_id)},
         data={
-            "payload": json.dumps(payload or BASE_PAYLOAD),
+            "payload": json.dumps(BASE_PAYLOAD if payload is None else payload),
             "submission_id": str(submission_id),
         },
         files=[

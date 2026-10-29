@@ -7,7 +7,7 @@ from app.db.client import SupabaseRestClient
 from app.db.errors import DatabaseUnavailableError
 from app.fish_species.schemas import FishSpecies
 
-SPECIES_COLUMNS = "id,name_zh_tw,name_en,alias_zh_tw,is_active"
+SPECIES_COLUMNS = "id,name_zh_tw,name_en,alias_zh_tw,is_active,is_unknown"
 
 
 class SupabaseFishSpeciesRepository:

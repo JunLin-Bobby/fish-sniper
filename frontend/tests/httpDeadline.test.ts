@@ -128,8 +128,8 @@ test('photo submission waits at most 60 seconds and preserves an unconfirmed out
     options!.signal!.addEventListener('abort', () => reject(options!.signal!.reason), { once: true })
   })
   await assert.rejects(createCatchLogWithPhotos('http://test', {
-    species_id: null, caught_at: '2026-10-26T12:00:00Z',
-    length_cm: null, weight_g: null, fishing_method: null, notes: null,
+    species_id: 'f1000000-0000-4000-8000-000000000027', caught_at: '2026-10-26T12:00:00Z',
+    length_cm: null, weight_g: null, fishing_method: 'lure', notes: null,
   }, [], 'test-submission'), (error: unknown) => {
     assert.ok(error instanceof RequestTimeoutError)
     assert.equal(error.timeoutMs, 60_000)

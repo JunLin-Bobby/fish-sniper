@@ -8,7 +8,7 @@ declare
     owner_id uuid := '11000000-0000-0000-0000-000000000001';
     sid uuid := gen_random_uuid(); aid uuid := gen_random_uuid(); lid uuid := gen_random_uuid();
     result jsonb;
-    payload jsonb := '{"species_id":null,"caught_at":"2026-10-26T08:00:00Z"}';
+    payload jsonb := '{"species_id":"f1000000-0000-4000-8000-000000000027","fishing_method":"bottom","caught_at":"2026-10-26T08:00:00Z"}';
 begin
     if has_function_privilege('authenticated', 'public.resolve_catch_submission(uuid,uuid)', 'execute')
         or has_function_privilege('anon', 'public.register_catch_submission(uuid,uuid,uuid,integer)', 'execute') then

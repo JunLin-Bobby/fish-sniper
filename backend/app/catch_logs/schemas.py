@@ -23,7 +23,6 @@ class CatchLogOptionalFields(BaseModel):
 
     length_cm: PositiveMeasurement | None = None
     weight_g: PositiveMeasurement | None = None
-    fishing_method: FishingMethod | None = None
     notes: str | None = Field(default=None, max_length=2000)
 
     @field_validator("notes")
@@ -35,9 +34,10 @@ class CatchLogOptionalFields(BaseModel):
 
 
 class CatchLogCreate(CatchLogOptionalFields):
-    """建立一隻魚的紀錄；魚種可空，釣獲時間必須包含時區。"""
+    """新增必須明確提供魚種、釣法及含時區時間；不確定魚種也須主動選擇。"""
 
-    species_id: UUID | None = None
+    species_id: UUID
+    fishing_method: FishingMethod
     caught_at: AwareDatetime
 
 
@@ -45,6 +45,7 @@ class CatchLogPatch(CatchLogOptionalFields):
     """只修改有傳入的欄位；選填值可用 null 清空，必填值不可清空。"""
 
     species_id: UUID | None = None
+    fishing_method: FishingMethod | None = None
     caught_at: AwareDatetime | None = None
 
     @model_validator(mode="after")
@@ -53,13 +54,14 @@ class CatchLogPatch(CatchLogOptionalFields):
 
         if not self.model_fields_set:
             raise ValueError("At least one field must be supplied.")
-        if "caught_at" in self.model_fields_set and self.caught_at is None:
-            raise ValueError("caught_at cannot be null.")
+        for field in ("species_id", "fishing_method", "caught_at"):
+            if field in self.model_fields_set and getattr(self, field) is None:
+                raise ValueError(f"{field} cannot be null.")
         return self
 
 
-class CatchLogRecord(CatchLogCreate):
-    """驗證資料庫回傳的完整紀錄，並作為私人 API 的 response。"""
+class CatchLogRecord(CatchLogOptionalFields):
+    """讀取舊紀錄可保留未填欄位；不沿用新增規則去猜測歷史魚種或釣法。"""
 
     model_config = ConfigDict(extra="ignore", str_strip_whitespace=True)
 
@@ -67,6 +69,9 @@ class CatchLogRecord(CatchLogCreate):
     user_id: UUID
     created_at: AwareDatetime
     updated_at: AwareDatetime
+    caught_at: AwareDatetime
+    species_id: UUID | None = None
+    fishing_method: FishingMethod | None = None
     species: FishSpecies | None = None
 
     @model_validator(mode="after")

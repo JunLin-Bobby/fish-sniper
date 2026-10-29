@@ -1,0 +1,26 @@
+Photo preview and capture-time components
+========================================
+
+ExifReader 4.52.0 — Mattias Wallander and contributors
+License: Mozilla Public License 2.0
+Unmodified upstream source: https://github.com/mattiasw/ExifReader/tree/v4.52.0
+Package/source archive: https://registry.npmjs.org/exifreader/-/exifreader-4.52.0.tgz
+License copy: /licenses/ExifReader-LICENSE.txt
+
+heic-to 1.6.7 — Hopper Gee and contributors
+License: GNU Lesser General Public License 3.0 or later (see upstream license).
+Unmodified upstream source: https://github.com/hoppergee/heic-to/tree/v1.6.7
+Package/source archive: https://registry.npmjs.org/heic-to/-/heic-to-1.6.7.tgz
+License copy: /licenses/heic-to-LICENSE.txt
+GNU GPL v3 (incorporated by LGPL v3): https://www.gnu.org/licenses/gpl-3.0.html
+
+heic-to bundles the libheif HEIF decoder and libde265 HEVC decoder.
+Upstream source and build instructions:
+https://github.com/hoppergee/heic-to/tree/v1.6.7
+https://github.com/strukturag/libheif
+https://github.com/strukturag/libde265
+
+FishSniper does not modify these libraries. The HEIC integration is bundled as
+a separate, on-demand worker asset. Its application-side integration source is
+frontend/src/catch-logs/workers/heicPreview.worker.ts and lib/photoPreview.ts.
+Refer to the upstream source for bundled codec notices and corresponding source.

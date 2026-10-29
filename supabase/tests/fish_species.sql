@@ -5,8 +5,11 @@ insert into public.users (id, google_sub, email) values
 
 do $$
 begin
-    if (select count(*) from public.fish_species) <> 26 then
-        raise exception 'Initial catalog must contain 26 entries';
+    if (select count(*) from public.fish_species) <> 27 then
+        raise exception 'Catalog must contain 26 species and one explicit Not sure choice';
+    end if;
+    if (select count(*) from public.fish_species where is_unknown) <> 1 then
+        raise exception 'Exactly one explicit Not sure choice is required';
     end if;
     if (select name_zh_tw from public.fish_species
         where id = 'f1000000-0000-4000-8000-000000000001') <> '大嘴黑鱸'
@@ -36,11 +39,12 @@ end $$;
 
 set local role service_role;
 -- Official catalog is read-only, but the backend can select active species in catches.
-insert into public.catch_logs (id, user_id, species_id, caught_at) values
+insert into public.catch_logs (id, user_id, species_id, caught_at, fishing_method) values
     ('22000000-0000-0000-0000-000000000001', '12000000-0000-0000-0000-000000000001',
-     'f1000000-0000-4000-8000-000000000001', now());
-insert into public.catch_logs (id, user_id, caught_at) values
-    ('22000000-0000-0000-0000-000000000002', '12000000-0000-0000-0000-000000000001', now());
+     'f1000000-0000-4000-8000-000000000001', now(), 'lure');
+insert into public.catch_logs (id, user_id, species_id, caught_at, fishing_method) values
+    ('22000000-0000-0000-0000-000000000002', '12000000-0000-0000-0000-000000000001',
+     'f1000000-0000-4000-8000-000000000027', now(), 'lure');
 reset role;
 
 update public.fish_species set is_active = false, name_en = 'Updated catalog name'
@@ -70,7 +74,7 @@ begin
         perform public.begin_catch_submission(
             '12000000-0000-0000-0000-000000000001', gen_random_uuid(), repeat('a',64),
             gen_random_uuid(),
-            '{"species_id":"f1000000-0000-4000-8000-000000000001","caught_at":"2026-10-27T00:00:00Z"}',
+            '{"species_id":"f1000000-0000-4000-8000-000000000001","fishing_method":"lure","caught_at":"2026-10-27T00:00:00Z"}',
             '[]');
         raise exception 'Multipart RPC accepted inactive species';
     exception when check_violation then null;
@@ -83,11 +87,11 @@ begin
     end;
     outcome := public.begin_catch_submission(
         '12000000-0000-0000-0000-000000000001', gen_random_uuid(), repeat('b',64),
-        gen_random_uuid(), '{"species_id":null,"caught_at":"2026-10-27T00:00:00Z"}', '[]');
-    if outcome->>'outcome' <> 'new' then raise exception 'Nullable RPC failed'; end if;
+        gen_random_uuid(), '{"species_id":"f1000000-0000-4000-8000-000000000027","fishing_method":"lure","caught_at":"2026-10-27T00:00:00Z"}', '[]');
+    if outcome->>'outcome' <> 'new' then raise exception 'Explicit Not sure RPC failed'; end if;
 end $$;
 
-update public.catch_logs set species_id = null
+update public.catch_logs set species_id = 'f1000000-0000-4000-8000-000000000027'
     where id = '22000000-0000-0000-0000-000000000001';
 reset role;
 

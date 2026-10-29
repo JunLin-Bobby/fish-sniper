@@ -16,7 +16,7 @@ export function useFishSpecies(apiBaseUrl: string, onUnauthorized: () => void) {
     const controller = new AbortController()
     setStatus('loading')
 
-    // 載入失敗只停用選單，選填魚種不應阻擋儲存其他魚獲欄位。
+    // 載入失敗保留其他表單欄位供重試；尚未選擇魚種時不能提交空值。
     async function load(): Promise<void> {
       try {
         const result = await fetchFishSpecies(apiBaseUrl, controller.signal)

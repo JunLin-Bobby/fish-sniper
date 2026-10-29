@@ -72,6 +72,8 @@ def get_catch_log_service(
     except CatchSubmissionConflict as error:
         raise HTTPException(409, detail={"code": "submission_" + str(error)}) from error
     except DatabaseConstraintError as error:
+        if error.constraint_message == "catch_logs_required_fields_missing":
+            raise HTTPException(422, detail={"code": "missing_required_fields"}) from error
         if error.constraint_message == "catch_logs_species_not_selectable":
             raise HTTPException(422, detail={"code": "invalid_species"}) from error
         logger.warning("Catch request failed: category=database_constraint")

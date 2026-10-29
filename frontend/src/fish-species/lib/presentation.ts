@@ -6,9 +6,11 @@ export function fishSpeciesName(species: FishSpecies | null, language: string, u
   return language.startsWith('zh') ? species.name_zh_tw : species.name_en
 }
 
-// 搜尋兩種主要名稱和一個中文別名；搜尋文字本身永遠不成為提交資料。
+// 在已載入的目錄搜尋中英文與別名；不確定固定排在最後，不改寫原始目錄順序。
 export function filterFishSpecies(species: FishSpecies[], query: string): FishSpecies[] {
   const normalized = query.trim().toLowerCase()
-  return species.filter((item) => item.is_active && [item.name_zh_tw, item.name_en, item.alias_zh_tw ?? '']
-    .some((name) => name.toLowerCase().includes(normalized)))
+  return species.filter((item) => item.is_active && (item.is_unknown ||
+    [item.name_zh_tw, item.name_en, item.alias_zh_tw ?? '']
+      .some((name) => name.toLowerCase().includes(normalized))))
+    .sort((first, second) => Number(first.is_unknown) - Number(second.is_unknown))
 }

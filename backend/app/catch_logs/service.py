@@ -37,13 +37,13 @@ class CatchLogService:
         self._species = species
 
     async def _validate_species(self, species_id: UUID | None) -> None:
-        """選填不查目錄；有選擇時僅接受存在且有效的官方魚種。"""
+        """僅接受存在且有效的官方選項；不確定也以目錄 ID 明確表達，不能留空。"""
 
         if species_id is None:
-            return
+            raise SpeciesSelectionError("A fish species selection is required.")
         species = await self._species.get_by_id(species_id)
         if species is None or not species.is_active:
-            raise SpeciesSelectionError("Select an available fish species or leave it blank.")
+            raise SpeciesSelectionError("Select an available fish species or Not sure.")
 
     async def create_with_photos(
         self,

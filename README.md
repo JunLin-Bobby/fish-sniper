@@ -148,6 +148,7 @@ the following migrations, in order, to the target Supabase project:
 4. `supabase/migrations/202610260001_submission_recovery.sql` (durable submission deadlines and recovery).
 5. `supabase/migrations/202610270001_fish_species_catalog.sql` (official species catalog; clears old species names).
 6. `supabase/migrations/202610270002_rename_bass_display_names.sql` (rename Chinese bass labels; keep IDs and English names).
+7. `supabase/migrations/202610270003_require_catch_core_fields.sql` (require explicit species/method choices; add Not sure).
 
 For an existing project, apply only the migrations not already run, in order,
 in the Supabase SQL Editor or your migration workflow.
@@ -170,19 +171,34 @@ CI: `.github/workflows/ci.yml` runs backend lint/tests, frontend HTTP/date tests
 
 ## Private catch logs (Phase 2B)
 
-Catch time is required. Species is optional and selected from the owner-maintained
-catalog, never free text. Length (cm), weight (g), fishing method and notes are
-optional. Supported methods are lure, qian-da, bottom, hand-pole, fly
+Species, fishing method and catch time are required for new catches. Species must
+be selected from the owner-maintained catalog, never free text. The catalog has
+26 biological species plus one explicit "Not sure" choice; neither required choice is
+preselected. Length (cm), weight (g), photos and notes are optional.
+Supported methods are lure, qian-da, bottom, hand-pole, fly
 fishing and other. Measurements must be finite and greater than zero; notes are
 limited to 2,000 characters. Catch time is entered and displayed in the device's
 time zone and sent with an explicit UTC offset/instant, independently of forecast dates.
 
 `GET /api/v1/fish-species` requires a FishSniper Bearer token and returns the active
-bilingual catalog. Create/PATCH bodies use nullable `species_id`; responses include
-the joined `species` object for localized labels. Unknown/inactive new selections
-return 422; unchanged historical associations remain editable. Names and one optional
-Chinese alias are searchable in the UI. Catalog failure does not block saving with
-no species. No catalog write API or admin UI is provided.
+bilingual catalog. Create bodies require `species_id` and `fishing_method`; PATCH
+may omit them but cannot explicitly clear them. Responses include the joined
+`species` object for localized labels, with `is_unknown` identifying an intentional
+"Not sure" choice. Unlisted/inactive new selections return 422; unchanged historical
+associations remain editable. Names and one optional Chinese alias are searchable.
+A single searchable combobox loads the catalog when the form opens, then filters
+locally without per-keystroke API requests. Editing its text clears the previous
+species ID until an option is explicitly chosen. Search keeps "Not sure" at the
+bottom, but never selects it automatically. Mouse/touch selection, keyboard
+navigation, Chinese IME composition and language switching are supported.
+Catalog failure preserves form fields for retry; an unselected required species
+cannot be submitted. No catalog write API or admin UI is provided.
+
+Migration 7 preserves legacy null species/method values instead of guessing them.
+New inserts and explicit updates to a required column are protected by database
+triggers, including multipart RPCs. Legacy rows remain readable/deletable and old
+upload cleanup still works. Editing through the full form requires both choices;
+partial updates to unrelated fields do not rewrite historical information.
 
 **Migration 5 intentionally removes every old free-text species name**, as approved
 by the owner. It retains all catches, photos, metadata and submission receipts, and
@@ -190,6 +206,15 @@ leaves old `species_id` values null. Pause uploads, back up the database, apply 
 unapplied migrations, and deploy the matching backend/frontend together; stale tabs
 must refresh. Do not rerun old creation scripts or reset the hosted database.
 See [species catalog review and deployment](docs/fish-species-catalog.md).
+
+New catch forms put optional photos first. The first photo's capture time is
+applied when both its EXIF date and UTC offset are valid; manual date/time edits
+take priority. Missing metadata never falls back to file modification time or
+the second photo. HEIC previews fall back to an on-device, on-demand decoder;
+original files still use the existing multipart submission and server JPEG pipeline.
+No database migration or early temporary upload is introduced by this UI change.
+See [photo preview/time behavior and review](docs/catch-log-photo-experience.md)
+and [new image-library notices](frontend/public/third-party-notices.txt).
 
 All five `/api/v1/catch-logs` endpoints require a FishSniper Bearer token. The
 backend supplies `user_id`; clients cannot override it or submit system fields.
@@ -260,9 +285,9 @@ Backend logs distinguish upstream timeout types without logging secrets or file 
 
 Run frontend HTTP and date tests with `cd frontend && npm test` (Node 22.6+).
 Database constraint/grant checks are in `supabase/tests/catch_logs.sql`; run these
-only against a disposable test database. Apply all six migrations first; also run
+only against a disposable test database. Apply all seven migrations first; also run
 `supabase/tests/catch_log_photos.sql`, `supabase/tests/submission_recovery.sql`, and
-`supabase/tests/fish_species.sql`.
+`supabase/tests/fish_species.sql` and `supabase/tests/catch_core_fields.sql`.
 See [upload recovery review](docs/catch-log-upload-recovery.md) for the code path,
 deadline/locking rules and deployment instructions. Hosted migrations are not
 automatically applied by development tests.
