@@ -1,0 +1,157 @@
+/* P23–P32 材質探索。選擇器限定新設計，舊款維持原來外觀。 */
+/* P33 黑綠主機：綠色光帶集中於操作和面板上緣。 */
+[data-design="emerald"] body { background: radial-gradient(ellipse at 85% 5%,#1c3927,transparent 48%),#080f0c; background-attachment: fixed; }
+[data-design="emerald"] :is(.panel,.water-card,.field-note) { background: linear-gradient(140deg,#1e3027,#142119); border: 1px solid #527561; border-radius: 18px 5px 18px 5px; box-shadow: inset 0 1px 0 #9fffc633,0 12px 28px #0004; }
+[data-design="emerald"] .advice { background: linear-gradient(120deg,#244b32,#142b20); border-top: 3px solid #70f5a4; }
+[data-design="emerald"] .advice > :not(.advice-scene):not(.advice-index) { background: transparent; }
+[data-design="emerald"] :is(.btn,.nav-link,.lang) { border-radius: 8px 3px 8px 3px; }
+[data-design="emerald"] .btn.primary,[data-design="emerald"] .advice .btn { background: linear-gradient(110deg,#70f5a4,#b2ed77); color: #082714; box-shadow: 0 3px 0 #367f4d; }
+[data-design="emerald"] .weather-stats { padding: 14px 10px; background: #0a1710; border: 1px solid #527561; border-radius: 8px; }
+[data-design="emerald"] .sidebar .nav-link[aria-current] { box-shadow: 0 0 0 1px #b2ed77; }
+/* P34 淺綠工作台：明亮白面板和柔和綠底，深綠文字保留工具可讀性。 */
+[data-design="mint"] body { background: radial-gradient(ellipse at 90% 5%,#d2f4d9,transparent 55%),linear-gradient(140deg,#f5fff4,#e2f3e7); background-attachment: fixed; }
+[data-design="mint"] :is(.panel,.water-card,.field-note) { background: #fcfffaf2; border: 1px solid #96b99d; border-radius: 25px; box-shadow: inset 0 2px 0 #fff,0 9px 22px #25553712; backdrop-filter: blur(12px); }
+[data-design="mint"] .advice { background: linear-gradient(125deg,#eefded,#d9efdf); border-top: 4px solid #17633a; }
+[data-design="mint"] .advice > :not(.advice-scene):not(.advice-index) { background: transparent; }
+[data-design="mint"] .sidebar { background: linear-gradient(160deg,#d4eed9,#e8f5e5); }
+[data-design="mint"] :is(.btn,.nav-link,.lang) { border-radius: 999px; }
+[data-design="mint"] .btn.primary,[data-design="mint"] .advice .btn { background: linear-gradient(110deg,#17633a,#285c38); color: white; box-shadow: 0 4px 10px #17633a24; }
+[data-design="mint"] .weather-stats { background: #e3f3e4; padding: 14px 10px; border: 1px solid #96b99d; border-radius: 12px; }
+@media(max-width:700px) { [data-design="mint"] .weather-stats,[data-design="emerald"] .weather-stats { padding: 8px; } }
+:root:not([data-design="flat"]) .advice-index { font-style: normal; opacity: .45; }
+:root:not([data-design="flat"]) .weather-stats strong { font-weight: 800; font-size: 16px; }
+:root:not([data-design="flat"]) .nav-link { font-weight: 700; }
+:root:not([data-design="flat"]) .water-card { border-width: 2px; }
+:root:not([data-design="flat"]) .advice { border-width: 2px; }
+:root:not([data-design="flat"]) .btn:active { transform: translateY(2px); }
+/* 霧面水晶：玻璃只承載低頻背景，文字仍由高不透明度面板保護。 */
+[data-design="glass"] body { background: radial-gradient(ellipse at 85% 8%,#b9e5ee 0,transparent 45%),radial-gradient(ellipse at 10% 70%,#d0d9f3 0,transparent 50%),var(--canvas); background-attachment: fixed; }
+[data-design="glass"] :is(.panel,.water-card,.field-note) { background: #ffffffdf; backdrop-filter: blur(18px); border: 1px solid #ffffff; border-radius: 28px; box-shadow: 0 12px 35px #20496312,inset 0 1px 0 #fff; }
+[data-design="glass"] .advice { background: linear-gradient(125deg,#ffffffeb,#e2f5f6ed); }
+[data-design="glass"] .advice > :not(.advice-scene):not(.advice-index) { background: transparent; }
+[data-design="glass"] .sidebar { background: #d6e8f2dc; backdrop-filter: blur(24px); border-right: 1px solid #fff; }
+[data-design="glass"] :is(.btn,.nav-link,.lang,.pill) { border-radius: 999px; }
+[data-design="glass"] .btn.primary,[data-design="glass"] .advice .btn { background: linear-gradient(120deg,#145173,#13737a); box-shadow: 0 5px 12px #125c8329; }
+[data-design="glass"] .recent-art { border-radius: 18px; background: #ffffffbb; border: 1px solid #a3bbc7; }
+/* 實體街機按鍵：硬邊界、厚度、按下回饋。 */
+[data-design="arcade"] :is(.panel,.water-card,.field-note) { border: 2px solid var(--text); border-radius: 5px; box-shadow: 5px 5px 0 var(--text); }
+[data-design="arcade"] .sidebar { border-right: 3px solid var(--text); }
+[data-design="arcade"] .topbar { border-bottom: 2px solid var(--text); }
+[data-design="arcade"] :is(.btn,.nav-link[aria-current],.lang) { border: 2px solid var(--text); border-radius: 4px; box-shadow: 3px 3px 0 var(--text); }
+[data-design="arcade"] .btn:active { box-shadow: none; transform: translate(3px,3px); }
+[data-design="arcade"] .advice .eyebrow { padding: 5px 9px; background: var(--text); color: var(--surface); }
+[data-design="arcade"] .water-tag { border: 1px solid var(--text); border-radius: 0; }
+[data-design="arcade"] .weather-stats { background: var(--surface-alt); padding: 14px 8px; border: 2px solid var(--text); }
+/* 銀色精密儀器：拉絲分隔、尺度刻線與數值小窗。 */
+[data-design="gauge"] .sidebar { background: linear-gradient(100deg,#b9c9d9,#e4edf5 45%,#c9d7e3); border-right: 2px solid #93a4b4; }
+[data-design="gauge"] :is(.panel,.water-card,.field-note) { border: 1px solid #93a4b4; border-radius: 7px; box-shadow: inset 0 1px 0 #fff,0 3px 0 #a4b5c5; }
+[data-design="gauge"] .advice { border-top: 6px solid var(--primary); }
+[data-design="gauge"] .field-note { background: linear-gradient(120deg,#f8fbff,#dce7f0); }
+[data-design="gauge"] .btn { border-radius: 4px; box-shadow: inset 0 1px 0 #ffffff88,0 2px 0 var(--border); }
+[data-design="gauge"] .weather-stats { gap: 8px; border: 0; }
+[data-design="gauge"] .weather-stats div { padding: 8px!important; background: #e4ebf2; border: 1px solid #93a4b4; border-radius: 3px; }
+[data-design="gauge"] .section-head { border-bottom: 2px solid var(--text); padding-bottom: 10px; }
+[data-design="gauge"] .advice-index { border-bottom: 5px double var(--primary); }
+/* 卡匣：不對稱卡角與抬起的標籤，不裁切可點擊區域。 */
+[data-design="quest"] :is(.panel,.water-card,.field-note) { border-radius: 5px 28px 5px 5px; border: 2px solid #a798b8; box-shadow: 0 5px 0 #d0c4df; }
+[data-design="quest"] .advice { border-left: 7px solid var(--primary); }
+[data-design="quest"] .advice .eyebrow { background: var(--primary); color: var(--on-primary); padding: 6px 15px; border-radius: 3px 15px 3px 3px; }
+[data-design="quest"] .sidebar .nav-link[aria-current] { border-left: 4px solid #f5b36f; border-radius: 3px 18px 3px 3px; }
+[data-design="quest"] .btn { border-radius: 4px 13px 4px 4px; box-shadow: 0 3px 0 var(--border); }
+[data-design="quest"] .water-tag { border-radius: 2px 12px 2px 2px; border-left: 4px solid var(--accent); }
+[data-design="quest"] .field-note { border-top: 6px solid var(--primary); }
+/* 稜鏡掌機：虹彩用在窄邊與環境，不讓正文漂浮於彩虹上。 */
+[data-design="prism"] body { background: radial-gradient(ellipse at 20% 0,#e4e0ff,transparent 45%),radial-gradient(ellipse at 95% 55%,#f7daec,transparent 50%),var(--canvas); }
+[data-design="prism"] :is(.panel,.water-card,.field-note) { border: 2px solid transparent; border-radius: 26px; background: linear-gradient(var(--surface),var(--surface)) padding-box,linear-gradient(130deg,#a6dbe1,#b7a8ef,#efa9cc,#f3d1a4) border-box; box-shadow: 0 12px 24px #53406b14; }
+[data-design="prism"] .advice { background: linear-gradient(130deg,#f1e9fd,#fcecf6) padding-box,linear-gradient(130deg,#b5e6ee,#ad93e8,#ecb2d7) border-box; }
+[data-design="prism"] .advice > :not(.advice-scene):not(.advice-index) { background: transparent; }
+[data-design="prism"] .sidebar { background: linear-gradient(165deg,#e5def5,#f6e8f4); }
+[data-design="prism"] :is(.btn,.nav-link,.lang) { border-radius: 999px; }
+[data-design="prism"] .btn.primary,[data-design="prism"] .advice .btn { background: linear-gradient(110deg,#5636a7,#982e73); }
+/* 煙燻玻璃：環境光與雙層反射邊，內容區維持深色實底。 */
+[data-design="obsidian"] body { background: radial-gradient(ellipse at 95% 0,#285261,transparent 50%),radial-gradient(ellipse at 45% 95%,#3c3027,transparent 60%),#101921; background-attachment: fixed; }
+[data-design="obsidian"] :is(.panel,.water-card,.field-note) { background: #202e38ee; border: 1px solid #738d9b; border-radius: 24px; box-shadow: inset 0 1px 0 #ffffff22,0 16px 36px #0004; backdrop-filter: blur(20px); }
+[data-design="obsidian"] .advice { background: linear-gradient(130deg,#30454a,#27323c); border-top-color: #e0bf7f; }
+[data-design="obsidian"] .advice > :not(.advice-scene):not(.advice-index) { background: transparent; }
+[data-design="obsidian"] .sidebar { background: #0a1119dc; backdrop-filter: blur(20px); }
+[data-design="obsidian"] :is(.btn,.nav-link,.lang) { border-radius: 999px; }
+[data-design="obsidian"] .btn.primary,[data-design="obsidian"] .advice .btn { background: linear-gradient(120deg,#f4c35b,#ffe4a4); color: #2c210d; }
+/* 像素戰術：矩形框和有限格線；正文維持圓順易讀字體。 */
+[data-design="pixel"] body { background-image: linear-gradient(#87c5e009 1px,transparent 1px),linear-gradient(90deg,#87c5e009 1px,transparent 1px); background-size: 36px 36px; }
+[data-design="pixel"] :is(.panel,.water-card,.field-note) { border: 2px solid #69e1f1; border-radius: 0; box-shadow: 5px 5px 0 #1b5364; }
+[data-design="pixel"] :is(.btn,.nav-link,.lang,.pill,.recent-art) { border-radius: 0; }
+[data-design="pixel"] .btn { border-width: 2px; box-shadow: 3px 3px 0 #426c80; }
+[data-design="pixel"] .sidebar .nav-link[aria-current] { box-shadow: 4px 4px 0 #3a6e82; }
+[data-design="pixel"] .advice .eyebrow { border-bottom: 3px solid var(--accent); padding-bottom: 9px; color: var(--primary); }
+[data-design="pixel"] .weather-stats { border-block: 2px solid #58748c; }
+[data-design="pixel"] .water-tag { border-radius: 0; border-left: 4px solid var(--accent); }
+/* 遙測：數值窗口和設備標籤，黃只用於操作與定位。 */
+[data-design="telemetry"] :is(.panel,.water-card,.field-note) { border-radius: 3px; border: 1px solid #66747b; box-shadow: inset 0 2px 0 #ffffff14,0 4px 0 #090f12; }
+[data-design="telemetry"] .advice { border-left: 6px solid var(--primary); }
+[data-design="telemetry"] .sidebar { border-right: 3px solid #66747b; }
+[data-design="telemetry"] :is(.btn,.nav-link,.lang) { border-radius: 3px; }
+[data-design="telemetry"] .weather-stats { gap: 8px; border: 0; }
+[data-design="telemetry"] .weather-stats div { padding: 8px!important; background: #10181c; border: 1px solid #66747b; border-top: 3px solid var(--accent); border-radius: 2px; }
+[data-design="telemetry"] .section-head { border-bottom: 1px solid #66747b; padding-bottom: 10px; }
+[data-design="telemetry"] .water-number { border-left: 4px solid var(--primary); border-radius: 0; }
+[data-design="telemetry"] .advice .eyebrow { background: #10181c; padding: 6px 10px; border: 1px solid var(--border); }
+/* 卡牌庫：雙金框、壓邊與卡牌名牌，沒有裝飾性的分數。 */
+[data-design="vault"] body { background: radial-gradient(ellipse at 85% 5%,#35233d,transparent 60%),var(--canvas); }
+[data-design="vault"] :is(.panel,.water-card,.field-note) { border: 1px solid #bd9e72; border-radius: 18px 4px 18px 4px; box-shadow: inset 0 0 0 4px var(--surface),inset 0 0 0 5px #82718f,0 9px 0 #0e0919; }
+[data-design="vault"] .advice { background: linear-gradient(135deg,#44354a,#2e273e); }
+[data-design="vault"] .advice > :not(.advice-scene):not(.advice-index) { background: transparent; }
+[data-design="vault"] .advice .eyebrow { color: var(--primary); border-bottom: 1px solid #bd9e72; padding-bottom: 8px; }
+[data-design="vault"] .btn { border-radius: 10px 2px 10px 2px; }
+[data-design="vault"] .btn.primary,[data-design="vault"] .advice .btn { background: linear-gradient(120deg,#f0c988,#ffe7b8); color: #332413; }
+[data-design="vault"] .sidebar .nav-link[aria-current] { border-radius: 10px 2px 10px 2px; }
+[data-design="vault"] .water-tag { border: 1px solid #bd9e72; border-radius: 3px; }
+/* 極光主機：曲面機殼、光帶與柔亮操作，避免整頁發光。 */
+[data-design="console"] body { background: radial-gradient(ellipse at 90% 0,#294365,transparent 50%),radial-gradient(ellipse at 30% 90%,#392c55,transparent 50%),var(--canvas); }
+[data-design="console"] :is(.panel,.water-card,.field-note) { border: 1px solid #7993b5; border-radius: 30px; box-shadow: 0 12px 28px #0003,inset 0 2px 0 #ffffff15; }
+[data-design="console"] .advice { background: linear-gradient(125deg,#2b3f5b,#39344e); border-top: 4px solid #a6ddf5; }
+[data-design="console"] .advice > :not(.advice-scene):not(.advice-index) { background: transparent; }
+[data-design="console"] :is(.btn,.nav-link,.lang,.water-tag) { border-radius: 999px; }
+[data-design="console"] .btn.primary,[data-design="console"] .advice .btn { background: linear-gradient(110deg,#a6ddf5,#dcc5f0); color: #16304a; }
+[data-design="console"] .weather-stats { background: #111e33; border-radius: 15px; padding: 14px 12px; }
+[data-design="console"] .recent-art { border-radius: 18px; border: 1px solid #627b9f; }
+@media(max-width:700px) {
+  :root:not([data-design="flat"]) .weather-stats strong { font-size: 13px; }
+  [data-design="gauge"] .weather-stats div,[data-design="telemetry"] .weather-stats div { padding: 4px 7px!important; }
+  [data-design="console"] .weather-stats { padding: 8px; }
+  :root:not([data-design="flat"]) .weather { grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
+  [data-design="arcade"] .weather-stats { padding: 8px 5px; }
+}
+/* P37–P41 共用中性層次，將飽和色集中在操作與小範圍選中標記。 */
+[data-design="restrained"] .brand-mark {
+  background: var(--surface);
+  color: var(--text);
+}
+[data-design="restrained"] :is(.sidebar,.bottom-nav) .nav-link[aria-current="page"] {
+  background: var(--surface);
+  color: var(--primary);
+  box-shadow: inset 0 -2px var(--primary);
+}
+[data-design="restrained"] .advice .btn,
+[data-design="restrained"] main .btn.green {
+  background: transparent;
+  color: var(--text);
+  border-color: var(--muted);
+}
+[data-design="restrained"] .advice .btn:hover,
+[data-design="restrained"] main .btn.green:hover {
+  background: var(--surface-alt);
+  border-color: var(--primary);
+  box-shadow: none;
+}
+[data-design="restrained"] .text-link {
+  color: var(--text);
+}
+[data-design="restrained"] .text-link:hover {
+  color: var(--accent);
+}
+[data-design="restrained"] .note-rule {
+  background: var(--border);
+}
+[data-design="restrained"] :focus-visible {
+  outline-color: var(--accent);
+}

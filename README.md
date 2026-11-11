@@ -7,6 +7,8 @@
 
 Live demo: https://fish-sniper.pages.dev | Backend: Railway | Frontend: Cloudflare Pages
 
+AI collaboration and current product/architecture/UI guidance: [context/README.md](context/README.md).
+
 ---
 
 ## What works now
@@ -41,14 +43,15 @@ Live demo: https://fish-sniper.pages.dev | Backend: Railway | Frontend: Cloudfla
 backend/
   app/
     main.py         FastAPI app factory, middleware, router registration
-    core/           Settings, security, errors, rate limiting, time
+    core/           Settings and environment configuration
     auth/           Google OAuth exchange, JWT, auth schemas and routes
     db/             Shared Supabase REST transport and database errors only
     storage/        Shared private Storage HTTP transport (no catch business rules)
-    users/          Current-user API, user schemas, repository, Supabase adapter and DI
+    users/          Current-user API, schemas, concrete Supabase repository and DI
+    fish_species/   Official bilingual species catalog and data access
     catch_logs/     Private catches, photo processing, publication and recoverable cleanup
     weather/        Hourly weather, location search, interchangeable cache
-  tests/            pytest coverage for health, rate limiting, Google OAuth
+  tests/            pytest coverage for auth, weather, species, catches and photo recovery
 
 frontend/
   src/
@@ -60,10 +63,13 @@ frontend/
     users/          Current-user API and session validation hook
     dashboard/      Rebuilt tactical dashboard baseline
     catch-logs/     Real catch forms, details, paginated list and API helpers
+    fish-species/   Official catalog loading, local filtering and species combobox
     weather/        Location picker, hourly weather loading and area charts
 
 supabase/
   migrations/       Database schema migrations
+
+context/            Current collaboration guides and focused feature documentation
 ```
 
 Repositories are owned by their feature modules: `users/` and `catch_logs/` each
@@ -205,7 +211,7 @@ by the owner. It retains all catches, photos, metadata and submission receipts, 
 leaves old `species_id` values null. Pause uploads, back up the database, apply only
 unapplied migrations, and deploy the matching backend/frontend together; stale tabs
 must refresh. Do not rerun old creation scripts or reset the hosted database.
-See [species catalog review and deployment](docs/fish-species-catalog.md).
+See the [archived species catalog review and deployment notes](context/example/archive/fish-species-catalog.md); verify historical details against the current code.
 
 New catch forms put optional photos first. The first photo's capture time is
 applied when both its EXIF date and UTC offset are valid; manual date/time edits
@@ -213,7 +219,7 @@ take priority. Missing metadata never falls back to file modification time or
 the second photo. HEIC previews fall back to an on-device, on-demand decoder;
 original files still use the existing multipart submission and server JPEG pipeline.
 No database migration or early temporary upload is introduced by this UI change.
-See [photo preview/time behavior and review](docs/catch-log-photo-experience.md)
+See the [archived photo preview/time review](context/example/archive/catch-log-photo-experience.md)
 and [new image-library notices](frontend/public/third-party-notices.txt).
 
 All five `/api/v1/catch-logs` endpoints require a FishSniper Bearer token. The
@@ -233,8 +239,9 @@ fields cannot be cleared. DELETE returns 204 without a JSON body.
 2C/2D now adds optional photos to the same create form (up to two JPEG/PNG/HEIC,
 20 MB each). Files are decoded, orientation-corrected, resized and stored as JPEG
 in a private Storage bucket; originals and embedded EXIF are not retained in the
-served images. Minimal extracted time/GPS are private metadata, never automatically
-applied as catch time/location. Map location confirmation remains out of scope.
+served images. Minimal server-extracted time/GPS remain private metadata and do not
+overwrite submitted catch time or create a location. The new form may prefill catch
+time from the first photo as described above. Map location confirmation remains out of scope.
 
 Creation uses one multipart request to `POST /api/v1/catch-logs/with-photos`.
 Send the same UUID in the `Idempotency-Key` header and `submission_id` form field.
@@ -261,8 +268,8 @@ docker compose -f docker-compose-dev.yaml exec backend uv run python -m app.catc
 
 The timer is not a memory queue: all work state lives in PostgreSQL. The backend
 must be running for retries, or the CLI must be run. See the
-[2B design](docs/catch-logs-phase-2b.md) and the
-[2C/2D implementation and code-review guide](docs/catch-logs-phase-2cd-review.md).
+[current architecture](context/architecture-context.md) and the
+[archived 2C/2D implementation and code-review guide](context/example/archive/catch-logs-phase-2cd-review.md).
 
 Shared frontend HTTP calls now have a deadline through response-body reading:
 15 seconds by default, 60 seconds for photo submissions and at most 10 seconds
@@ -288,7 +295,7 @@ Database constraint/grant checks are in `supabase/tests/catch_logs.sql`; run the
 only against a disposable test database. Apply all seven migrations first; also run
 `supabase/tests/catch_log_photos.sql`, `supabase/tests/submission_recovery.sql`, and
 `supabase/tests/fish_species.sql` and `supabase/tests/catch_core_fields.sql`.
-See [upload recovery review](docs/catch-log-upload-recovery.md) for the code path,
+See the [archived upload recovery review](context/example/archive/catch-log-upload-recovery.md) for the code path,
 deadline/locking rules and deployment instructions. Hosted migrations are not
 automatically applied by development tests.
 
@@ -304,13 +311,51 @@ Open the frontend at `http://localhost:5173`; the backend health endpoint is
 `http://localhost:8000/health`. Source directories are mounted into both containers,
 so Vite and Uvicorn reload after local code changes.
 
-Run all checks in disposable containers:
+For running development containers, check the mounted source with:
 
 ```bash
-docker compose -f docker-compose-dev.yaml --profile test run --rm backend-lint
-docker compose -f docker-compose-dev.yaml --profile test run --rm backend-test
-docker compose -f docker-compose-dev.yaml --profile test run --rm frontend-build
+docker compose -f docker-compose-dev.yaml exec -T backend uv run ruff check .
+docker compose -f docker-compose-dev.yaml exec -T backend uv run pytest
+docker compose -f docker-compose-dev.yaml exec -T frontend npm test
+docker compose -f docker-compose-dev.yaml exec -T frontend npm run build
 ```
+
+Alternatively, run checks in disposable containers built from the current source:
+
+```bash
+docker compose -f docker-compose-dev.yaml --profile test run --rm --build backend-lint
+docker compose -f docker-compose-dev.yaml --profile test run --rm --build backend-test
+docker compose -f docker-compose-dev.yaml --profile test run --rm --build frontend-build
+docker compose -f docker-compose-dev.yaml run --rm --no-deps --build frontend npm test
+```
+
+The test-profile services use the image's source snapshot, without development
+bind mounts. There is no separate `frontend-test` service.
+
+Dependency changes also need to update the named development volumes. Rebuilding
+an image alone does not replace dependencies in an existing volume. For frontend:
+
+```bash
+docker compose -f docker-compose-dev.yaml stop frontend
+docker compose -f docker-compose-dev.yaml build frontend
+docker compose -f docker-compose-dev.yaml run --rm --no-deps frontend npm ci
+docker compose -f docker-compose-dev.yaml up -d frontend
+```
+
+For backend dependency changes:
+
+```bash
+docker compose -f docker-compose-dev.yaml stop backend
+docker compose -f docker-compose-dev.yaml build backend
+docker compose -f docker-compose-dev.yaml run --rm --no-deps backend uv sync --frozen --all-groups
+docker compose -f docker-compose-dev.yaml up -d backend
+```
+
+Without Docker, use the local setup above, `uv run ruff check .` and `uv run pytest`
+from `backend/`, and `npm test` / `npm run build` from `frontend/`. Align with Node 22
+used by Docker and CI. SQL tests require a disposable PostgreSQL database with the
+Supabase roles described in the SQL test files; these checks are not included in
+pytest, Compose startup, or the current CI workflow.
 
 Stop the development environment with `docker compose -f docker-compose-dev.yaml down`. Add `--volumes` only
 when you intentionally want to recreate the container-managed Python and Node dependency

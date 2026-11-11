@@ -1,0 +1,48 @@
+/* Colour-only overrides. Geometry, typography and illustrations come from v1. */
+body{background:var(--paper);color:var(--ink)}
+.sidebar{background:var(--rail);color:var(--rail-ink);border-color:var(--rail-line)}
+.sidebar :is(.brand-sub,.nav-label,.profile small,.sidebar-note p){color:var(--rail-muted)}
+.sidebar-note{border-color:var(--rail-line)}
+.sidebar-note strong,.sidebar-note .icon{color:var(--rail-ink)}
+.sidebar .avatar{background:var(--rail-selected);color:var(--rail-ink)}
+.brand-mark{background:var(--accent);color:var(--on-accent)}
+.sidebar .nav-link:hover{background:var(--rail-hover)}
+.sidebar .nav-link[aria-current="page"]{background:var(--rail-selected);color:var(--rail-ink)}
+.topbar,.bottom-nav{background:var(--bar);border-color:var(--line)}
+.bottom-nav .nav-link:hover{background:var(--sage)}
+.bottom-nav .nav-link[aria-current="page"]{background:var(--sage);color:var(--ink)}
+.prototype{background:var(--sage);color:var(--ink);border-color:var(--line);text-decoration:none}
+.prototype:hover{border-color:var(--accent)}
+.btn.primary,.btn.green{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.btn.primary:hover,.btn.green:hover{background:var(--accent-hover);border-color:var(--accent-hover);color:var(--on-accent)}
+.btn.ghost{background:transparent;color:var(--ink)}
+.text-link:hover{color:var(--link)}
+:is(button,a,input,select,textarea,summary):focus-visible{outline-color:var(--focus)}
+.scenario input{accent-color:var(--accent)}
+.advice{background:var(--brief);color:var(--brief-ink);border-color:var(--brief-line)}
+.advice:after{background:linear-gradient(90deg,var(--brief) 10%,var(--brief-fade) 50%,transparent)}
+.advice h2{color:var(--brief-ink)}
+.advice :is(.eyebrow,p,.context-line,.text-link){color:var(--brief-muted)}
+.advice .btn{background:var(--brief-button);color:var(--brief-button-ink)}
+.advice .btn:hover{background:var(--brief-button-hover)}
+.advice-index{color:var(--brief-index)}
+.weather-symbol{color:var(--weather-accent)}
+.water-tag{background:var(--tag);color:var(--tag-ink)}
+.water-number{color:#f4f5e9;background:#18332bc9}
+.water-strip{scrollbar-color:var(--line) transparent}
+.recent-art,.detail-photo,.catch-image{background:var(--sage)}
+.fish-drawing,.catch-image .fish-drawing{color:var(--fish)}
+.field-note{background:var(--note)}
+.note-rule{background:var(--accent)}
+.recent-row:hover h3{color:var(--link)}
+.empty{border-color:var(--line)}
+.form-field :is(input,select,textarea){background:var(--field);border-color:var(--line);color:var(--ink)}
+.form-field :is(input,textarea)::placeholder{color:var(--muted)}
+.photo-drop{background:var(--sage);border-color:var(--muted)}
+.danger,.error{color:var(--danger)}
+.illustration-label{color:var(--muted)}
+.catch-image .pill{background:var(--surface);color:var(--ink)}
+.weather-table th{color:var(--muted)}
+dialog::backdrop{background:#0d1c1ab0}
+#toast{background:var(--accent);color:var(--on-accent)}
+.page{animation:none}

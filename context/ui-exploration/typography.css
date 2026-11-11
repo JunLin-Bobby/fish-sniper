@@ -1,0 +1,147 @@
+/* 三版探索稿共用的圓順字體。字型置於本地，保留離線預覽能力。 */
+@import url("fonts/faces.css");
+
+:root {
+  --font-ui: "FishSniper Latin", "FishSniper Rounded TC", -apple-system,
+    BlinkMacSystemFont, "PingFang TC", "Microsoft JhengHei", sans-serif;
+  font-family: var(--font-ui);
+  font-synthesis: none;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+/* 包含原本另設襯線、等寬字體與品牌字體的標題、數值及小標。 */
+body, button, input, select, textarea,
+h1, h2, h3, h4, .serif, .mono,
+.recent-row h3, .catch-info h3,
+.brand, .journal-brand, .ops-brand,
+.eyebrow, .section-kicker, .micro-label,
+.avatar, .date, .variant-links a, .advice-index,
+.issue-date, .issue-date > strong,
+.rail-bottom, .ops-mark small, .ops-brand small,
+.ops-breadcrumb, .ops-status, .ops-date,
+.ops-weather-metrics strong, .ops-temperature small,
+.index-label, .section-number, .water-number,
+.pixel-map-label, .pixel-catch > span,
+.map-pin, .map-caption, .conversation-head,
+.ops-loadout > p, .brief-bottom, .footer,
+svg text, .map-drawing text {
+  font-family: var(--font-ui);
+}
+
+body {
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.65;
+  letter-spacing: 0;
+}
+
+h1, h2, h3, .page-heading h1, .page-heading h2,
+.editorial-intro h1, .ops-intro h1,
+.advice h2, .cover-copy h2, .daily-editorial h2,
+.brief-copy h2, .gear-feature h2, .ops-loadout h2,
+.catch-info h3, .recent-row h3,
+.message h3, .dialog-head h2, .empty h2 {
+  font-weight: 700;
+  letter-spacing: -.025em;
+}
+
+h1, .page-heading h1, .editorial-intro h1, .ops-intro h1 {
+  line-height: 1.4;
+}
+
+.advice h2, .cover-copy h2, .brief-copy h2 {
+  line-height: 1.5;
+}
+
+.brand, .journal-brand, .ops-brand {
+  font-weight: 800;
+  letter-spacing: -.035em;
+}
+
+.btn, .nav-link, .text-link, .location-button,
+.journal-links .nav-link, .bottom-nav .nav-link,
+.form-field, .context-item label {
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.eyebrow, .section-kicker, .micro-label,
+.water-number, .pixel-map-label, .brief-topline,
+.ops-status, .ops-date > span, .ops-date small,
+.ops-brand small, .brand-sub, .journal-brand small {
+  font-weight: 650;
+  letter-spacing: .055em;
+}
+
+.mono, .date, .ops-date, .degrees,
+.ribbon-now > strong, .ribbon-metric strong,
+.ops-temperature > strong, .ops-weather-metrics strong {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.025em;
+}
+
+.advice p, .daily-editorial p, .brief-copy p,
+.field-note p, .gear-feature p,
+.page-heading p, .ops-intro p,
+.message, .confirmation p {
+  font-size: 14px;
+  line-height: 1.8;
+  letter-spacing: 0;
+}
+
+.advice p, .brief-copy p { max-width: 100%; }
+h1, h2, h3 { text-wrap: balance; }
+
+.recent-row h3, .catch-info h3 { line-height: 1.6; }
+.recent-row p, .catch-info p { line-height: 1.7; }
+.recent-row h3 { font-size: 15px; }
+.recent-row p { font-size: 12px; }
+.form-field input, .form-field select, .form-field textarea {
+  font-family: var(--font-ui);
+  font-weight: 400;
+  line-height: 1.5;
+}
+
+/* 手機上讓正文與標籤更接近參考 App 的閱讀密度。 */
+@media (max-width: 700px) {
+  .advice p, .daily-editorial p, .brief-copy p,
+  .field-note p, .gear-feature p,
+  .page-heading p, .ops-intro p, .message {
+    font-size: 14px;
+    line-height: 1.8;
+  }
+  .page-heading h1, .editorial-intro h1, .ops-intro h1 {
+    font-size: 28px;
+    letter-spacing: -.025em;
+  }
+  .advice h2, .brief-copy h2 { font-size: 29px; }
+  .daily-editorial h2 { font-size: 25px; }
+  .cover-copy h2 { font-size: 31px; }
+  .btn, .text-link { font-size: 12px; }
+  .bottom-nav .nav-link { font-size: 11px; }
+  .recent-row h3 { font-size: 15px; }
+  .recent-row p { font-size: 12px; }
+  .form-field { font-size: 14px; }
+  .form-field input, .form-field select, .form-field textarea {
+    font-size: 16px;
+  }
+  .context-panel h3, .context-item label { font-size: 12px; }
+  .catch-info h3 { font-size: 16px; }
+  .catch-info p { font-size: 12px; }
+  .weather-now p, .ops-temperature > div { font-size: 12px; }
+  .ops-weather-metrics > div > span { font-size: 11px; }
+  .ops-weather-metrics strong { font-size: 14px; }
+}
+
+@media (max-width: 360px) {
+  .page-heading h1, .editorial-intro h1, .ops-intro h1 { font-size: 25px; }
+  .advice h2, .brief-copy h2 { font-size: 27px; }
+  .brief-copy .row, .daily-editorial .row { gap: 8px; }
+  .ops-weather { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .ops-weather-metrics { padding-left: 10px; }
+  .ops-weather-metrics > div { gap: 4px; }
+  .ops-weather-metrics > div > span { font-size: 10px; }
+  .ops-weather-metrics strong { font-size: 13px; }
+}

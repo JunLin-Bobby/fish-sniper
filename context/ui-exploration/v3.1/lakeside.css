@@ -1,0 +1,40 @@
+/* Original V3 palette and geometry; only blend it with the fullscreen environment. */
+:root{--paper:#020617;--surface:#070e1b;--green:#3dff8a;--orange:#3dff8a}
+body{background:transparent}
+body[data-pond-theme="night"] .pond-environment{filter:saturate(.68) brightness(.94)}
+body[data-pond-theme="night"] .pond-depth-haze{background:linear-gradient(90deg,#82a9d022,transparent 55%,#7799c422)}
+.ops-shell{background:transparent}
+.ops-header{background:#020617ed}
+.ops-rail{background:#020617e8}
+main{max-width:1380px;padding-inline:48px}
+.ops-intro{min-height:190px;align-items:center;margin-bottom:30px}
+.ops-intro h1,.page-heading h1{color:#17354e;text-shadow:0 1px 12px #e5f8ff66}
+.ops-intro p,.ops-intro .eyebrow,.ops-date small,.ops-date>span,.page-heading p{color:#2b4f68;text-shadow:none}
+.ops-date strong{color:#17354e}.ops-date strong span{color:#256875}
+.ops-status{color:#afc5b6;background:#020617d9;padding-bottom:10px}
+.page-heading>.pill{background:#07101be8}
+.ops-overview>.panel{background:#050c18ed;box-shadow:0 16px 45px #0003}
+.ops-brief{background:#050c18ed}
+.brief-art{opacity:.65}
+.ops-waters,.ops-log-panel{padding:20px;background:#020617cf;border:1px solid #284534;border-radius:4px}
+.ops-bottom{gap:22px}
+.ops-loadout{background:#070e1bed}
+.water-info{background:#060e19}
+.recent-row{background:#07101bbf}
+.footer{padding:15px;background:#020617d9;color:#a4baaa}
+.pond-toggle{color:#b3d3bf;border-color:#294735;background:#07101b}
+.pond-toggle:hover{border-color:#3dff8a}
+@media(min-width:1650px){main{max-width:1380px}}
+@media(max-width:700px){
+  main{padding-inline:18px}
+  .ops-intro{min-height:210px;align-items:flex-start;justify-content:center;flex-direction:column;padding-top:24px;margin-bottom:20px}
+  .ops-intro h1{font-size:28px}
+  .ops-waters,.ops-log-panel{padding:15px}
+  .top-actions{gap:6px}
+  .ops-header{padding-inline:14px;gap:10px}
+  .ops-brand{font-size:16px}
+  .ops-brand small{font-size:6px}
+  .ops-brand>.pixel-fish{display:none}
+  .ops-status{flex-wrap:wrap;row-gap:6px}
+}
+@media(max-width:360px){.ops-brand{font-size:14px}.ops-brand small{display:none}.ops-header{padding-inline:10px}}
