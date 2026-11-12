@@ -62,9 +62,27 @@ class SupabaseCatchLogsRepository:
         return rows[0]
 
     async def list_for_user(
-        self, user_id: UUID, *, limit: int, offset: int
+        self, user_id: UUID, *, limit: int, offset: int,
+        species_ids: list[str] | None = None, methods: list[str] | None = None,
+        caught_from: str | None = None, caught_before: str | None = None,
     ) -> list[CatchLogRecord]:
         """只讀取目前 user 的指定頁，避免將全部私人紀錄載入記憶體。"""
+
+        filters = {}
+        choices = []
+        if species_ids:
+            choices.append("species_id.in.(" + ",".join(str(UUID(v)) for v in species_ids) + ")")
+        if methods:
+            choices.append("fishing_method.in.(" + ",".join(methods) + ")")
+        if choices:
+            filters["or"] = "(" + ",".join(choices) + ")"
+        dates = []
+        if caught_from:
+            dates.append(f"caught_at.gte.{caught_from}")
+        if caught_before:
+            dates.append(f"caught_at.lt.{caught_before}")
+        if dates:
+            filters["and"] = "(" + ",".join(dates) + ")"
 
         return self._parse_rows(
             await self._client.request(
@@ -77,6 +95,7 @@ class SupabaseCatchLogsRepository:
                     "order": "caught_at.desc,id.desc",
                     "limit": str(limit),
                     "offset": str(offset),
+                    **filters,
                 },
             )
         )

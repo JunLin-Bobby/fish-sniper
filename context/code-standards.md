@@ -7,7 +7,7 @@
 
 - 模組依 [架構分工](architecture-context.md) 放置，先重用既有程式。
 - 流程需要協調時用 service；單純查詢可直接使用資料存取層（repository）。
-- 保留天氣快取介面，不替每個 repository 另建介面、基底類別或單行轉接函式。
+- 不替每個 repository 另建介面、基底類別或單行轉接函式。
 - 新增或修改的具名函式、方法與 React 元件，要有簡短用途說明。
 - Python 用 docstring；TypeScript 與 SQL function 使用相鄰註解，說明原因或限制。
 - 註解與文件以繁中為主，識別字用英文；不為翻譯重排無關程式。

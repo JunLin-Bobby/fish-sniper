@@ -2,11 +2,12 @@ import { deleteResource, getJson, patchJson, postJson, postForm, requestTimeouts
 import type { CatchLog, CatchLogInput, CatchLogPage, CatchPhoto } from './catchLogTypes.ts'
 
 const path = '/api/v1/catch-logs'
-export const catchLogPageSize = 10
+export const catchLogPageSize = 20
 
 // 從 FishSniper API 載入私人紀錄的一頁資料，不直接連接 Supabase。
-export function fetchCatchLogs(apiBaseUrl: string, offset: number, signal?: AbortSignal): Promise<CatchLogPage> {
+export function fetchCatchLogs(apiBaseUrl: string, offset: number, signal?: AbortSignal, filters: { q?: string; caught_from?: string; caught_before?: string; limit?: number } = {}): Promise<CatchLogPage> {
   const query = new URLSearchParams({ limit: String(catchLogPageSize), offset: String(offset) })
+  for (const [key, value] of Object.entries(filters)) if (value !== undefined && value !== "") query.set(key, String(value))
   return getJson({ apiBaseUrl, path: `${path}?${query}`, signal })
 }
 

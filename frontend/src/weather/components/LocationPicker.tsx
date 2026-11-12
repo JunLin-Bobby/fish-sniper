@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { HttpStatusError } from '../../api/http.ts'
 import { searchWeatherLocations } from '../api/weatherApi.ts'
@@ -15,6 +15,8 @@ export function LocationPicker(props: {
   onUnauthorized: () => void
 }) {
   const { t, i18n } = useTranslation()
+  const request = useRef<AbortController | null>(null)
+  useEffect(() => () => request.current?.abort(), [])
   const [query, setQuery] = useState('')
   const [results, setResults] = useState<LocationSuggestion[]>([])
   const [isSearching, setIsSearching] = useState(false)
@@ -26,6 +28,9 @@ export function LocationPicker(props: {
     event.preventDefault()
     const trimmed = query.trim()
     if (trimmed.length < 2) return
+    request.current?.abort()
+    const controller = new AbortController()
+    request.current = controller
     setIsSearching(true)
     setSearchFailed(false)
     setHasSearched(false)
@@ -35,14 +40,17 @@ export function LocationPicker(props: {
         props.apiBaseUrl,
         trimmed,
         i18n.language.startsWith('zh') ? 'zh' : 'en',
+        controller.signal,
       )
+      if (controller.signal.aborted) return
       setResults(suggestions)
       setHasSearched(true)
     } catch (error) {
+      if (controller.signal.aborted) return
       if (error instanceof HttpStatusError && error.status === 401) props.onUnauthorized()
       else setSearchFailed(true)
     } finally {
-      setIsSearching(false)
+      if (!controller.signal.aborted) setIsSearching(false)
     }
   }
 
@@ -50,7 +58,7 @@ export function LocationPicker(props: {
     <div className="grid gap-3 rounded-[14px] border border-white/10 bg-black/20 p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-(--fs-faint)">
+          <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-(--fs-muted)">
             {t('liveWeather.locationLabel')}
           </p>
           <p className="mt-1 text-sm font-semibold">

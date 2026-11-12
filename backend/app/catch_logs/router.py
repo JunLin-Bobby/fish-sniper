@@ -4,7 +4,7 @@ from typing import Annotated
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response, status
-from pydantic import ValidationError
+from pydantic import AwareDatetime, ValidationError
 from starlette.datastructures import UploadFile
 
 from app.auth.dependencies import CurrentUserDependency
@@ -150,10 +150,18 @@ async def list_catch_logs(
     service: CatchLogServiceDependency,
     limit: int = Query(default=20, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
+    q: str = Query(default="", max_length=200),
+    caught_from: AwareDatetime | None = None,
+    caught_before: AwareDatetime | None = None,
 ) -> CatchLogPage:
     """只列出目前使用者的紀錄，限制單頁大小並支援下一頁。"""
 
-    return await service.list_for_user(current_user.id, limit=limit, offset=offset)
+    if caught_from and caught_before and caught_from >= caught_before:
+        raise HTTPException(422, detail="Invalid date range.")
+    options = {}
+    if q.strip() or caught_from or caught_before:
+        options = {"q": q.strip(), "caught_from": caught_from, "caught_before": caught_before}
+    return await service.list_for_user(current_user.id, limit=limit, offset=offset, **options)
 
 
 @router.get("/{log_id}", response_model=CatchLogRecord)

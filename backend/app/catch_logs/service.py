@@ -2,6 +2,7 @@ import asyncio
 import hashlib
 import json
 import logging
+from datetime import datetime
 from uuid import UUID, uuid4
 
 from starlette.datastructures import UploadFile
@@ -173,10 +174,35 @@ class CatchLogService:
         await self._validate_species(payload.species_id)
         return await self._repository.create(user_id, payload.model_dump(mode="json"))
 
-    async def list_for_user(self, user_id: UUID, *, limit: int, offset: int) -> CatchLogPage:
+    async def list_for_user(self, user_id: UUID, *, limit: int, offset: int,
+                            q: str = "", caught_from: datetime | None = None,
+                            caught_before: datetime | None = None) -> CatchLogPage:
         """多取一筆判斷下一頁，避免額外執行全表筆數查詢。"""
 
-        rows = await self._repository.list_for_user(user_id, limit=limit + 1, offset=offset)
+        filters = {}
+        if q:
+            catalog = await self._species.list_searchable()
+            needle = q.casefold()
+            species_ids = [str(item.id) for item in catalog if any(
+                needle in name.casefold() for name in
+                [item.name_zh_tw, item.name_en, item.alias_zh_tw or ""]
+            )]
+            names = {
+                "lure": "路亞 lure", "front_strike": "前打 qian-da front strike",
+                "bottom": "沉底 bottom fishing", "hand_pole": "手竿 hand-pole fishing hand pole",
+                "fly_fishing": "飛蠅 fly fishing", "other": "其他 other",
+            }
+            methods = [key for key, name in names.items() if needle in name.casefold()]
+            if not species_ids and not methods:
+                return CatchLogPage(items=[], limit=limit, offset=offset, has_more=False)
+            filters.update(species_ids=species_ids, methods=methods)
+        if caught_from:
+            filters["caught_from"] = caught_from.isoformat()
+        if caught_before:
+            filters["caught_before"] = caught_before.isoformat()
+        rows = await self._repository.list_for_user(
+            user_id, limit=limit + 1, offset=offset, **filters
+        )
         return CatchLogPage(
             items=rows[:limit], limit=limit, offset=offset, has_more=len(rows) > limit
         )

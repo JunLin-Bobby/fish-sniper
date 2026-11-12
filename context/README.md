@@ -2,6 +2,7 @@
 
 這裡記錄產品背景、開發規則與功能規格。先讀總覽，再按任務選讀。
 內容基準為 2026-10-30；文件結構與文字於 2026-11-02 整理。
+2026-11-10 完成 v2.2 UI 遷移；實作狀態依專案概覽，實際驗證見 [迭代驗證紀錄](validation/v2.2.md)。
 
 ## 開始閱讀
 
@@ -14,12 +15,14 @@
 | 調整模組、資料流或儲存 | [architecture-context.md](architecture-context.md) |
 | 修改程式或測試 | [code-standards.md](code-standards.md) |
 | 調整共用視覺、版面或雙語 | [ui-context.md](ui-context.md) |
+| 修改導覽、全域新增、語言或帳號入口 | [00-navbar.md](feature-specs/00-navbar.md) |
 | 修改天氣功能 | [01-weather.md](feature-specs/01-weather.md) |
 | 修改魚獲欄位或魚種 | [02-catch-logs.md](feature-specs/02-catch-logs.md) |
 | 修改照片或提交恢復 | [03-photo-submission.md](feature-specs/03-photo-submission.md) |
-| 規劃地圖、裝備或 AI | [04-strategy-workspace.md](feature-specs/04-strategy-workspace.md) |
-| 探索新版儀表板與導覽 | [版面需求](feature-specs/04-dashboard-layout.md)、[v1／v2／v3 互動探索稿](ui-exploration/README.md) |
-| 批量探索首頁配色 | [首頁模板與 12 組配色指南](ui-exploration/design-generate-guide.md) |
+| 修改儀表板或規劃釣魚地圖、裝備與 AI 介面 | [04-dashboard-layout.md](feature-specs/04-dashboard-layout.md) |
+| 規劃釣魚地圖、選點與魚獲位置 | [05-fishing-map.md](feature-specs/05-fishing-map.md) |
+| 比對本輪 UI 目標 | [v2.2 互動稿](ui-exploration/v2.2/README.md)；其他版本見 [探索入口](ui-exploration/README.md) |
+| 批量探索首頁配色 | [首頁模板與 12 組配色指南](ui-exploration/palette-study/design-generate-guide.md) |
 | 新增或改寫文件 | [documentation-standards.md](documentation-standards.md) |
 
 ## 維護方式
@@ -35,9 +38,9 @@
 
 ## 範例與歷史
 
-- [README-GHOST-AI-REFERENCE.md](example/README-GHOST-AI-REFERENCE.md) 與 `example/featur-sspecs/`：教學參考。
+- [README-GHOST-AI-REFERENCE.md](example/README-GHOST-AI-REFERENCE.md) 與 `example/featur-specs/`：教學參考。
 - `example/archive/`：FishSniper 歷史 review 與設計紀錄，精確細節須對照目前程式。
-- [UI_STYLE.md](UI_STYLE.md)：舊連結入口，導向現行 UI 規範。
+- 舊 `UI_STYLE.md` 入口已不存在，共用規則見 [ui-context.md](ui-context.md)。
 - `ui-exploration/`、`*.excalidraw`：探索稿與架構圖。
 - `favicon_io/`：圖示素材。
 

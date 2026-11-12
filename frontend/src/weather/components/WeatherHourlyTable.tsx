@@ -53,7 +53,7 @@ export function WeatherHourlyTable(props: { weather: DailyWeather }) {
     <section className="grid min-w-0 gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-sm font-semibold">{t('liveWeather.hourlyTable')}</h3>
-        <p className="text-xs text-(--fs-faint)">{t('liveWeather.tableScrollHint')}</p>
+        <p className="text-xs text-(--fs-muted)">{t('liveWeather.tableScrollHint')}</p>
       </div>
       <div role="region" aria-label={t('liveWeather.hourlyTable')} tabIndex={0} className="min-w-0 overflow-x-auto rounded-xl border border-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-(--fs-green)">
         <table className="w-max min-w-full border-separate border-spacing-0 text-center text-sm">

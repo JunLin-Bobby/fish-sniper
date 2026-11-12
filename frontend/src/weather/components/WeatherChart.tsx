@@ -80,7 +80,7 @@ export function WeatherChart(props: { weather: DailyWeather }) {
     <section aria-label={t('liveWeather.hourlyChart')} className="grid min-w-0 gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2 px-1">
         <h3 className="text-sm font-semibold">{t('liveWeather.hourlyChart')}</h3>
-        <span className="text-xs text-(--fs-faint)">{t('liveWeather.openMeteoCredit')}</span>
+        <span className="text-xs text-(--fs-muted)">{t('liveWeather.openMeteoCredit')}</span>
       </div>
       <div className="grid min-w-0 gap-3">
         <MetricChart

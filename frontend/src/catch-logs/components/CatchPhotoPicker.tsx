@@ -21,7 +21,7 @@ export function CatchPhotoPicker(props: { files: File[]; onChange: (files: File[
   const id = useId()
   const fileInput = useRef<HTMLInputElement>(null)
   const [error, setError] = useState(false)
-  return <div className="grid min-w-0 gap-3 sm:col-span-2">
+  return <div className="catch-photo-picker grid min-w-0 gap-3 sm:col-span-2">
     <label htmlFor={id}>{t('catchLogs.photos.label')}</label>
     <p className="text-xs text-(--fs-muted)">{t('catchLogs.photos.hint')}</p>
     <input ref={fileInput} id={id} type="file" tabIndex={-1} accept=".jpg,.jpeg,.png,.heic,.heif,image/jpeg,image/png,image/heic,image/heif" multiple disabled={props.files.length >= 2} className="sr-only" onChange={(event) => {

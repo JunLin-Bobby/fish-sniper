@@ -64,7 +64,7 @@ test('empty JSON success is not treated as a valid created record', async () => 
 test('list sends bounded pagination and cancellation', async () => {
   const controller = new AbortController()
   globalThis.fetch = async (url, options) => {
-    assert.equal(url, 'http://test/api/v1/catch-logs?limit=10&offset=10')
+    assert.equal(url, 'http://test/api/v1/catch-logs?limit=20&offset=10')
     assert.ok(options?.signal instanceof AbortSignal)
     assert.equal(options.signal.aborted, false)
     return Response.json({ items: [], limit: 10, offset: 10, has_more: false })
@@ -167,4 +167,19 @@ test('pending submission storage is account scoped and handles blocked storage',
     assert.equal(readPendingSubmission(), null)
     assert.doesNotThrow(() => storePendingSubmission('not-persisted'))
   } finally { Object.defineProperty(globalThis, 'window', { configurable: true, value: previousWindow }) }
+})
+
+// 搜尋與時間範圍傳給後端，首頁可獨立取得三筆，不在前端截取篩選結果。
+test('list encodes filters with timezone boundaries and supports a recent summary', async () => {
+  const filters = { q: '鱸 & bass', caught_from: '2026-11-01T00:00:00+08:00', caught_before: '2026-11-08T00:00:00+08:00', limit: 3 }
+  globalThis.fetch = async url => {
+    const params = new URL(String(url)).searchParams
+    assert.equal(params.get('q'), filters.q)
+    assert.equal(params.get('caught_from'), filters.caught_from)
+    assert.equal(params.get('caught_before'), filters.caught_before)
+    assert.equal(params.get('limit'), '3')
+    assert.equal(params.get('offset'), '0')
+    return Response.json({ items: [], limit: 3, offset: 0, has_more: false })
+  }
+  await fetchCatchLogs('http://test', 0, undefined, filters)
 })

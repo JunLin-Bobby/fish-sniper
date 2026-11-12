@@ -35,5 +35,10 @@ export function useCatchPhotos(apiBaseUrl: string, logId: string, onUnauthorized
 
   // 刪除或顯示錯誤後明確重新取得伺服器狀態，不猜測檔案是否已刪除。
   function refresh(): void { setRevision((value) => value + 1) }
-  return { photos, status, refresh }
+
+  // 刪除已確認後，先從相簿移除該張，等下一次讀取更新網址。
+  function forget(photoId: string): void {
+    setPhotos(items => items.filter(item => item.id !== photoId))
+  }
+  return { photos, status, refresh, forget }
 }

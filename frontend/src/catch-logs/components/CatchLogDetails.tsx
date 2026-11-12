@@ -1,55 +1,98 @@
-import { useState } from 'react'
+import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { fishSpeciesName } from '../../fish-species/lib/presentation.ts'
 import type { CatchLog } from '../api/catchLogTypes.ts'
-import { formatCaughtAt } from '../lib/catchLogPresentation.ts'
 import { CatchPhotoGallery } from './CatchPhotoGallery.tsx'
 
-// 呈現私人紀錄並在刪除前二次確認，失敗後保留原資料與重試入口。
+// 用相同的標籤和值排列尺寸與釣行摘要。
+function DetailValues({ rows }: { rows: [string, ReactNode][] }) {
+  return <dl className="catch-detail-fields">
+    {rows.map(([label, value]) => (
+      <div key={label}>
+        <dt>{label}</dt>
+        <dd>{value}</dd>
+      </div>
+    ))}
+  </dl>
+}
+
+// 依瀏覽器時區拆分同一個時間點，並在照片下方依序呈現資訊卡。
 export function CatchLogDetails(props: {
   record: CatchLog
   apiBaseUrl: string
   onUnauthorized: () => void
-  onTimeChanged: () => void
+  onApplyPhotoTime: (caughtAt: string) => Promise<boolean>
+  onDeletePhoto: (photoId: string) => Promise<boolean>
   busy: boolean
-  error: string | null
-  onEdit: () => void
-  onDelete: () => Promise<void>
-  onClose: () => void
+  photoExpanded: boolean
+  onExpandPhoto: () => void
 }) {
   const { t, i18n } = useTranslation()
-  const [confirmDelete, setConfirmDelete] = useState(false)
-  const rows = [
-    [t('catchLogs.caughtAt'), formatCaughtAt(props.record.caught_at, i18n.language)],
-    [t('catchLogs.length'), props.record.length_cm === null ? t('catchLogs.unspecified') : `${props.record.length_cm} cm`],
-    [t('catchLogs.weight'), props.record.weight_g === null ? t('catchLogs.unspecified') : `${props.record.weight_g} g`],
-    [t('catchLogs.method'), props.record.fishing_method ? t(`catchLogs.methods.${props.record.fishing_method}`) : t('catchLogs.unspecified')],
+  const { record } = props
+  const locale = i18n.language
+  const caughtAt = new Date(record.caught_at)
+  const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(caughtAt)
+  const time = new Intl.DateTimeFormat(locale, {
+    hour: '2-digit', minute: '2-digit', timeZoneName: 'short',
+  }).format(caughtAt)
+  const number = new Intl.NumberFormat(locale)
+  const missing = t('catchLogs.unspecified')
+  const tiles: { title: string; value: ReactNode; wide?: boolean }[] = [
+    {
+      title: t('catchLogs.reading.species'),
+      value: fishSpeciesName(record.species, locale, t('fishSpecies.unspecified')),
+    },
+    {
+      title: t('catchLogs.reading.measurements'),
+      value: <DetailValues rows={[
+        [t('catchLogs.reading.length'), record.length_cm == null ? missing : `${number.format(record.length_cm)} cm`],
+        [t('catchLogs.reading.weight'), record.weight_g == null ? missing : `${number.format(record.weight_g)} g`],
+      ]} />,
+    },
+    {
+      title: t('catchLogs.reading.summary'),
+      value: <DetailValues rows={[
+        [t('catchLogs.reading.method'), record.fishing_method ? t(`catchLogs.methods.${record.fishing_method}`) : missing],
+        [t('catchLogs.reading.date'), <time dateTime={record.caught_at}>{date}</time>],
+        [t('catchLogs.reading.time'), <time dateTime={record.caught_at}>{time}</time>],
+      ]} />,
+      wide: true,
+    },
+    { title: t('catchLogs.reading.gear'), value: null },
+    { title: t('catchLogs.reading.weather'), value: null },
+    { title: t('catchLogs.reading.fishingSpot'), value: null, wide: true },
+    { title: t('catchLogs.reading.notes'), value: record.notes?.trim() ? record.notes : null, wide: true },
   ]
 
   return (
-    <article aria-label={t('catchLogs.details')} className="grid gap-4 rounded-xl border border-white/15 bg-black/15 p-3 sm:p-4">
-      <h3 className="break-words text-lg font-semibold">{fishSpeciesName(props.record.species, i18n.language, t('fishSpecies.unspecified'))}</h3>
-      <dl className="grid gap-3 sm:grid-cols-2">
-        {rows.map(([label, value]) => <div key={label} className="min-w-0"><dt className="text-xs text-(--fs-muted)">{label}</dt><dd className="mt-1 break-words text-sm">{value}</dd></div>)}
-      </dl>
-      <div><h4 className="text-xs text-(--fs-muted)">{t('catchLogs.notes')}</h4><p className="mt-1 whitespace-pre-wrap break-words text-sm">{props.record.notes || t('catchLogs.unspecified')}</p></div>
-      <CatchPhotoGallery apiBaseUrl={props.apiBaseUrl} logId={props.record.id} busy={props.busy} onUnauthorized={props.onUnauthorized} onTimeChanged={props.onTimeChanged} />
-      {props.error ? <p role="alert" className="text-sm text-red-300">{props.error}</p> : null}
-      {confirmDelete ? (
-        <div className="grid gap-3 rounded-lg border border-red-300/30 p-3">
-          <p className="text-sm">{t('catchLogs.deleteConfirm')}</p>
-          <div className="flex flex-wrap gap-2">
-            <button type="button" disabled={props.busy} onClick={() => void props.onDelete()} className="min-h-11 rounded-lg bg-red-300 px-4 text-sm font-bold text-[#031007] disabled:opacity-60">{t(props.busy ? 'catchLogs.deleting' : 'catchLogs.confirmDelete')}</button>
-            <button type="button" disabled={props.busy} onClick={() => setConfirmDelete(false)} className="min-h-11 rounded-lg border border-white/20 px-4 text-sm">{t('catchLogs.cancel')}</button>
-          </div>
+    <article className="catch-detail">
+      <CatchPhotoGallery
+        apiBaseUrl={props.apiBaseUrl}
+        logId={record.id}
+        busy={props.busy}
+        onUnauthorized={props.onUnauthorized}
+        onApplyTime={props.onApplyPhotoTime}
+        onDelete={props.onDeletePhoto}
+        expanded={props.photoExpanded}
+        onExpand={props.onExpandPhoto}
+      />
+      <div className="catch-detail-content" hidden={props.photoExpanded}>
+        <div className="catch-detail-privacy">
+          <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+            <rect x="6" y="10" width="12" height="10" rx="2" />
+            <path d="M9 10V7a3 3 0 0 1 6 0v3M12 14v2" strokeLinecap="round" />
+          </svg>
+          {t('v22.private')}
         </div>
-      ) : (
-        <div className="flex flex-wrap gap-2">
-          <button type="button" disabled={props.busy} onClick={props.onEdit} className="min-h-11 rounded-lg border border-white/20 px-4 text-sm">{t('catchLogs.edit')}</button>
-          <button type="button" disabled={props.busy} onClick={() => setConfirmDelete(true)} className="min-h-11 rounded-lg border border-red-300/40 px-4 text-sm text-red-300">{t('catchLogs.delete')}</button>
-          <button type="button" disabled={props.busy} onClick={props.onClose} className="min-h-11 rounded-lg border border-white/20 px-4 text-sm">{t('catchLogs.close')}</button>
+        <div className="catch-detail-bento">
+          {tiles.map(({ title, value, wide }) => (
+            <section key={title} className={wide ? 'catch-detail-tile catch-detail-tile--wide' : 'catch-detail-tile'}>
+              <h3>{title}</h3>
+              <div>{value ?? missing}</div>
+            </section>
+          ))}
         </div>
-      )}
+      </div>
     </article>
   )
 }

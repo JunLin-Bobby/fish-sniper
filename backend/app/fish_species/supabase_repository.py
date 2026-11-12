@@ -45,6 +45,13 @@ class SupabaseFishSpeciesRepository:
             )
         )
 
+    async def list_searchable(self) -> list[FishSpecies]:
+        """包含停用魚種，讓歷史紀錄仍可按原名稱搜尋。"""
+
+        return self._parse_rows(await self._client.request(
+            "GET", "fish_species", params={"select": SPECIES_COLUMNS, "limit": "1000"}
+        ))
+
     async def get_by_id(self, species_id: UUID) -> FishSpecies | None:
         """包括停用項目，讓 service 區分有效選擇與既有歷史關聯。"""
 

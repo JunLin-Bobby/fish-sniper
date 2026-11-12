@@ -2,133 +2,256 @@ import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { HttpStatusError, NetworkRequestError, RequestTimeoutError } from '../../api/http.ts'
 import { fishSpeciesName } from '../../fish-species/lib/presentation.ts'
-import { deleteCatchLog, updateCatchLog } from '../api/catchLogApi.ts'
+import { WorkspaceDialog } from '../../dashboard/components/WorkspaceDialog.tsx'
+import { deleteCatchLog, deleteCatchPhoto, updateCatchLog } from '../api/catchLogApi.ts'
 import type { CatchLogSubmission } from '../hooks/useCatchLogSubmission.ts'
 import type { CatchLog, CatchLogInput } from '../api/catchLogTypes.ts'
 import { useCatchLogDetail, useCatchLogs } from '../hooks/useCatchLogs.ts'
+import { recentCatchRange } from '../lib/catchLogFilters.ts'
 import { formatCaughtAt } from '../lib/catchLogPresentation.ts'
 import { CatchLogDetails } from './CatchLogDetails.tsx'
 import { CatchLogForm } from './CatchLogForm.tsx'
+import { CatchThumbnail } from './CatchThumbnail.tsx'
 
-type View = { mode: 'list' } | { mode: 'create' } | { mode: 'detail'; id: string } | { mode: 'edit'; record: CatchLog }
-const buttonClass = 'min-h-11 rounded-lg border border-white/20 px-3 text-sm disabled:cursor-not-allowed disabled:opacity-50'
+type View = { mode: 'closed' | 'create' | 'waiting' } | { mode: 'detail'; id: string } | { mode: 'edit'; record: CatchLog }
 
-// 協調真實紀錄列表、詳情、表單與刪除，不混用示意資料或首頁預報地點。
-export function CatchLogsWorkspace(props: { apiBaseUrl: string; onUnauthorized: () => void; submission: CatchLogSubmission }) {
+// 工作區保持掛載，讓搜尋、分頁與全域新增流程不因切頁消失。
+export function CatchLogsWorkspace(props: { apiBaseUrl: string; onUnauthorized: () => void; submission: CatchLogSubmission; section?: string; createRequest?: number; onModalChange?: (open: boolean) => void }) {
   const { t, i18n } = useTranslation()
-  const submission = props.submission
-  const { page, offset, setOffset, refresh, pageSize } = useCatchLogs(props.apiBaseUrl, props.onUnauthorized)
-  const [view, setView] = useState<View>({ mode: 'list' })
-  const { detail, retry } = useCatchLogDetail(props.apiBaseUrl, view.mode === 'detail' ? view.id : null, props.onUnauthorized)
+  const section = props.section ?? 'logs'
+  const [query, setQuery] = useState('')
+  const [search, setSearch] = useState('')
+  const [week, setWeek] = useState(false)
+  const [range, setRange] = useState(() => recentCatchRange())
+  const list = useCatchLogs(props.apiBaseUrl, props.onUnauthorized, { q: search, ...(week ? range : {}) })
+  const recent = useCatchLogs(props.apiBaseUrl, props.onUnauthorized, { limit: 3 })
+  const [view, setView] = useState<View>({ mode: 'closed' })
+  const viewRef = useRef(view); viewRef.current = view
+  const handled = useRef(-1)
+  const createHandled = useRef(0)
+  const [revision, setRevision] = useState(0)
   const [busy, setBusy] = useState(false)
-  const mutationLock = useRef(false)
-  const [actionError, setActionError] = useState<string | null>(null)
-  const [notice, setNotice] = useState<string | null>(null)
-  const addButton = useRef<HTMLButtonElement>(null)
-  const previousMode = useRef<View['mode']>('list')
-
-  // 已發布但回應遺失時直接開啟原紀錄，不建立第二筆；先保留確認成功提示。
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const [photoExpanded, setPhotoExpanded] = useState(false)
+  const cancelDelete = useRef<HTMLButtonElement>(null)
+  const deleteButton = useRef<HTMLButtonElement>(null)
+  const lock = useRef(false)
+  const [error, setError] = useState<string | null>(null)
+  const detailId = view.mode === 'detail' ? view.id : view.mode === 'edit' ? view.record.id : null
+  const { detail, retry, accept } = useCatchLogDetail(props.apiBaseUrl, detailId, props.onUnauthorized)
+  const record = view.mode === 'detail' && detail.status === 'ready' && detail.data?.id === view.id ? detail.data : null
+  const submission = props.submission
+  const modal = view.mode !== 'closed'
+  useEffect(() => { if (confirmDelete) cancelDelete.current?.focus() }, [confirmDelete])
+  useEffect(() => { props.onModalChange?.(modal) }, [modal, props.onModalChange])
   useEffect(() => {
+    const timer = setTimeout(() => { list.setOffset(0); setSearch(query.trim()) }, 250)
+    return () => clearTimeout(timer)
+  }, [query])
+  useEffect(() => {
+    if (props.createRequest && props.createRequest !== createHandled.current) {
+      createHandled.current = props.createRequest
+      setError(null); setView({ mode: submission.unresolved ? 'waiting' : 'create' })
+    }
+  }, [props.createRequest, submission.unresolved])
+  useEffect(() => {
+    if (submission.revision === handled.current) return
+    handled.current = submission.revision
     if (submission.phase === 'success' && submission.logId) {
-      setView({ mode: 'detail', id: submission.logId })
-      setNotice(null)
-      refresh()
-    }
-    if (submission.phase === 'failed') setActionError(null)
-  }, [submission.phase, submission.logId, submission.revision, refresh])
-
-  // 等 React 移除表單並重新啟用按鈕後才還原焦點，避免 focus 到 disabled 元素。
-  useEffect(() => {
-    if (busy) return
-    if (view.mode === 'list' && previousMode.current !== 'list') addButton.current?.focus()
-    previousMode.current = view.mode
-  }, [view.mode, busy])
-
-  // 切換視圖時清除上一筆的提示，避免訊息附著在錯誤紀錄上。
-  function open(next: View): void {
-    setActionError(null)
-    setNotice(null)
-    setView(next)
+      list.refresh(); recent.refresh(); setRevision(value => value + 1)
+      if (['create', 'waiting'].includes(viewRef.current.mode)) openDetail(submission.logId)
+    } else if (submission.phase === 'failed' && ['create', 'waiting'].includes(viewRef.current.mode)) setView({ mode: 'closed' })
+  }, [submission.phase, submission.revision, submission.logId, list.refresh, recent.refresh])
+  // 寫入失敗留在原畫面，401 交給既有登入流程。
+  function report(failure: unknown) {
+    if (failure instanceof HttpStatusError && failure.status === 401) props.onUnauthorized()
+    else setError(failure instanceof HttpStatusError && failure.status === 404 ? 'catchLogs.notFound' : 'catchLogs.actionFailed')
   }
 
-  // 關閉操作後把焦點還給穩定存在的新增入口。
-  function close(): void {
-    open({ mode: 'list' })
+  // 所有入口共用詳情狀態，切換紀錄時清除前一次的確認與錯誤。
+  function openDetail(id: string) {
+    setConfirmDelete(false)
+    setPhotoExpanded(false)
+    setError(null)
+    setView({ mode: 'detail', id })
   }
 
-  // 將 API 錯誤轉成翻譯提示，不顯示原始資料庫或驗證 payload。
-  function reportError(error: unknown): void {
-    if (error instanceof HttpStatusError && error.status === 401) props.onUnauthorized()
-    else if (error instanceof RequestTimeoutError) setActionError('catchLogs.actionTimeout')
-    else if (error instanceof NetworkRequestError) setActionError('catchLogs.actionNetwork')
-    else if (error instanceof HttpStatusError && error.status === 422 && error.responseText.includes('invalid_species')) setActionError('fishSpecies.invalidSelection')
-    else setActionError(error instanceof HttpStatusError && error.status === 404 ? 'catchLogs.notFound'
-      : error instanceof HttpStatusError && error.status === 422 ? 'catchLogs.invalidInput' : 'catchLogs.actionFailed')
+  // 所有列表與縮圖共用同一次變更通知。
+  function refresh() {
+    list.refresh()
+    recent.refresh()
+    setRevision(value => value + 1)
   }
 
-  // 防止重複提交；只有 API 成功才關閉表單並重新讀取儲存結果。
-  async function save(input: CatchLogInput, files: File[]): Promise<void> {
-    if (mutationLock.current) return
-    if (view.mode === 'create') {
-      await submission.submit(input, files)
-      return
-    }
-    mutationLock.current = true
+  // 編輯、刪除與照片寫入共用鎖，避免同一筆紀錄收到互相衝突的請求。
+  async function write(operation: () => Promise<void>): Promise<boolean> {
+    if (lock.current) return false
+    lock.current = true
     setBusy(true)
-    setActionError(null)
     try {
-      if (view.mode !== 'edit') return
-      const record = await updateCatchLog(props.apiBaseUrl, view.record.id, input)
-      setView({ mode: 'detail', id: record.id })
-      setNotice('catchLogs.saved')
-      refresh()
-    } catch (error) { reportError(error) }
-    finally { mutationLock.current = false; setBusy(false) }
+      await operation()
+      return true
+    } finally {
+      lock.current = false
+      setBusy(false)
+    }
   }
 
-  // 確認後才刪除目前詳情；失敗保留原紀錄，不先從畫面假裝移除。
-  async function remove(): Promise<void> {
-    if (view.mode !== 'detail' || mutationLock.current) return
-    mutationLock.current = true
-    setBusy(true)
-    setActionError(null)
+  // 儲存後直接顯示伺服器回傳的紀錄。
+  async function save(input: CatchLogInput, files: File[]) {
+    if (view.mode === 'create') { await submission.submit(input, files); return }
+    if (view.mode !== 'edit') return
     try {
-      await deleteCatchLog(props.apiBaseUrl, view.id)
-      setView({ mode: 'list' })
-      setNotice('catchLogs.deleted')
-      refresh()
-    } catch (error) { reportError(error) }
-    finally { mutationLock.current = false; setBusy(false) }
+      await write(async () => {
+        setError(null)
+        const updated = await updateCatchLog(props.apiBaseUrl, view.record.id, input)
+        accept(updated)
+        refresh()
+        openDetail(updated.id)
+      })
+    } catch (failure) { report(failure) }
   }
 
-  return (
-    <section id="logs" tabIndex={-1} aria-labelledby="logs-heading" className="dashboard-logs dashboard-anchor grid min-w-0 gap-4 rounded-[18px] border border-(--fs-line) bg-(--fs-panel) p-4 sm:p-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div><h2 id="logs-heading" className="text-base font-semibold">{t('catchLogs.title')}</h2><p className="mt-1 text-xs text-(--fs-muted)">{t('catchLogs.privateHint')}</p></div>
-        <button ref={addButton} type="button" disabled={busy || submission.unresolved || view.mode === 'create' || view.mode === 'edit'} onClick={() => open({ mode: 'create' })} className={`${buttonClass} border-[rgba(61,255,138,.4)] text-(--fs-green-soft)`}>{t('catchLogs.add')}</button>
-      </div>
-      {notice ? <p role="status" className="text-sm text-(--fs-green-soft)">{t(notice)}</p> : null}
-      {view.mode === 'create' || view.mode === 'edit' ? (
-        <CatchLogForm key={view.mode === 'edit' ? view.record.id : `new-${submission.revision}`} apiBaseUrl={props.apiBaseUrl} onUnauthorized={props.onUnauthorized} record={view.mode === 'edit' ? view.record : undefined} busy={busy || (view.mode === 'create' && submission.unresolved)} error={actionError ? t(actionError) : null} onSubmit={save} onCancel={close} />
-      ) : null}
-      {view.mode === 'detail' ? (
-        detail.status === 'ready' && detail.data?.id === view.id ? <CatchLogDetails key={view.id} apiBaseUrl={props.apiBaseUrl} onUnauthorized={props.onUnauthorized} onTimeChanged={() => { retry(); refresh() }} record={detail.data} busy={busy} error={actionError ? t(actionError) : null} onEdit={() => open({ mode: 'edit', record: detail.data! })} onDelete={remove} onClose={close} />
-          : <div className="grid gap-3 rounded-xl border border-white/15 p-3"><p role="status" className="text-sm">{t(detail.status === 'error' ? detail.missing ? 'catchLogs.notFound' : 'catchLogs.loadFailed' : 'catchLogs.loading')}</p><div className="flex gap-2">{detail.status === 'error' && !detail.missing ? <button type="button" onClick={retry} className={buttonClass}>{t('catchLogs.retry')}</button> : null}<button type="button" onClick={close} className={buttonClass}>{t('catchLogs.close')}</button></div></div>
-      ) : null}
-      {page.status === 'loading' ? <p role="status" className="text-sm text-(--fs-muted)">{t('catchLogs.loading')}</p>
-        : page.status === 'error' ? <div className="grid gap-3"><p role="alert" className="text-sm text-(--fs-muted)">{t('catchLogs.loadFailed')}</p><button type="button" onClick={refresh} className={`${buttonClass} w-fit`}>{t('catchLogs.retry')}</button></div>
-          : page.data?.items.length === 0 ? <p className="rounded-xl bg-black/15 p-4 text-sm text-(--fs-muted)">{t('catchLogs.empty')}</p>
-            : <ul className="grid min-w-0 gap-2">{page.data?.items.map((record) => (
-              <li key={record.id}><button type="button" disabled={busy || view.mode === 'create' || view.mode === 'edit'} aria-label={t('catchLogs.viewRecord', { species: fishSpeciesName(record.species, i18n.language, t('fishSpecies.unspecified')), time: formatCaughtAt(record.caught_at, i18n.language) })} onClick={() => open({ mode: 'detail', id: record.id })} className="grid min-h-16 w-full min-w-0 gap-1 rounded-xl border border-white/10 bg-white/4 p-3 text-left hover:border-white/30 disabled:opacity-50">
-                <span className="break-words font-semibold">{fishSpeciesName(record.species, i18n.language, t('fishSpecies.unspecified'))}</span><time dateTime={record.caught_at} className="text-xs text-(--fs-muted)">{formatCaughtAt(record.caught_at, i18n.language)}</time>
-                {record.fishing_method ? <span className="text-xs text-(--fs-green-soft)">{t(`catchLogs.methods.${record.fishing_method}`)}</span> : null}
-              </button></li>
-            ))}</ul>}
-      <div className="flex flex-wrap items-center gap-2" aria-label={t('catchLogs.pagination')}>
-        <button type="button" disabled={busy || view.mode !== 'list' || page.status !== 'ready' || offset === 0} onClick={() => setOffset(Math.max(0, offset - pageSize))} className={buttonClass}>{t('catchLogs.previous')}</button>
-        <span className="text-xs text-(--fs-muted)">{t('catchLogs.page', { page: Math.floor(offset / pageSize) + 1 })}</span>
-        <button type="button" disabled={busy || view.mode !== 'list' || page.status !== 'ready' || !page.data?.has_more} onClick={() => setOffset(offset + pageSize)} className={buttonClass}>{t('catchLogs.next')}</button>
-      </div>
-    </section>
+  // 確認刪除後才移除目前紀錄，空頁由列表 hook 回退。
+  async function remove() {
+    if (!record) return
+    try {
+      await write(async () => {
+        setError(null)
+        await deleteCatchLog(props.apiBaseUrl, record.id)
+        list.forget(record.id)
+        recent.forget(record.id)
+        refresh()
+        setView({ mode: 'closed' })
+      })
+    } catch (failure) {
+      if (failure instanceof HttpStatusError && failure.status === 401) props.onUnauthorized()
+      else setError(failure instanceof RequestTimeoutError ? 'catchLogs.actionTimeout'
+        : failure instanceof NetworkRequestError ? 'catchLogs.actionNetwork' : 'catchLogs.reading.deleteFailed')
+    }
+  }
+
+  // 套用時間時保留目前照片與正文的捲動位置。
+  function applyPhotoTime(caughtAt: string) {
+    if (!record) return Promise.resolve(false)
+    return write(async () => {
+      const updated = await updateCatchLog(props.apiBaseUrl, record.id, { caught_at: caughtAt })
+      accept(updated)
+      refresh()
+    })
+  }
+
+  // 照片刪除成功後同步重新讀取首頁與列表的縮圖。
+  function removePhoto(photoId: string) {
+    if (!record) return Promise.resolve(false)
+    return write(async () => {
+      await deleteCatchPhoto(props.apiBaseUrl, record.id, photoId)
+      refresh()
+    })
+  }
+
+  // 重讀前解除確認，讓新讀取結果決定是否仍可刪除。
+  function reloadDetail() {
+    setConfirmDelete(false)
+    setError(null)
+    retry()
+    refresh()
+  }
+
+  // 相同卡片模型供首頁與完整列表使用。
+  function card(record: CatchLog) {
+    return <button className="catch-card" key={record.id} onClick={() => openDetail(record.id)}>
+      <CatchThumbnail key={`${record.id}-${revision}`} apiBaseUrl={props.apiBaseUrl} id={record.id} onUnauthorized={props.onUnauthorized} />
+      <div className="catch-copy">{section === 'logs' && <small>{t('v22.private')}</small>}<h3>{fishSpeciesName(record.species, i18n.language, t('fishSpecies.unspecified'))}</h3><time dateTime={record.caught_at}>{formatCaughtAt(record.caught_at, i18n.language)}</time><div className="catch-meta"><span>{record.fishing_method ? t(`catchLogs.methods.${record.fishing_method}`) : '—'}</span><strong>{record.length_cm ?? '—'} <small>cm</small></strong></div></div>
+    </button>
+  }
+  const source = section === 'home' ? recent : list
+  const dialogTitle = t(photoExpanded ? 'catchLogs.reading.fullPhoto'
+      : view.mode === 'create' ? 'catchLogs.add'
+      : view.mode === 'edit' ? 'catchLogs.edit'
+      : view.mode === 'waiting' ? 'v22.progress' : 'catchLogs.details')
+  const detailFooter = view.mode === 'detail' && (
+    <div className="catch-detail-footer">
+      {error && <div role="alert" className="catch-detail-error">
+        <p>{t(error)}</p>
+        <button type="button" className="fs-button" disabled={busy} onClick={reloadDetail}>{t('catchLogs.reading.reload')}</button>
+      </div>}
+      {record && (confirmDelete ? (
+        <>
+          <p>{t('catchLogs.deleteConfirm')}</p>
+          <div className="catch-detail-footer-actions">
+            <button
+              type="button" ref={cancelDelete} className="fs-button" disabled={busy}
+              onClick={() => { setConfirmDelete(false); setError(null); requestAnimationFrame(() => deleteButton.current?.focus()) }}
+            >
+              {t('catchLogs.cancel')}
+            </button>
+            <button type="button" className="fs-button catch-detail-danger" disabled={busy} onClick={() => void remove()}>
+              {t(busy ? 'catchLogs.deleting' : 'catchLogs.confirmDelete')}
+            </button>
+          </div>
+        </>
+      ) : (
+        <div className="catch-detail-footer-actions">
+          <button
+            type="button" ref={deleteButton} className="fs-button catch-detail-danger" disabled={busy}
+            onClick={() => { setError(null); setConfirmDelete(true) }}
+          >
+            {t('catchLogs.delete')}
+          </button>
+          <button
+            type="button" className="fs-button green" disabled={busy}
+            onClick={() => { setError(null); setView({ mode: 'edit', record }) }}
+          >
+            {t('catchLogs.edit')}
+          </button>
+        </div>
+      ))}
+    </div>
   )
+  return <>
+    <section className={section === 'home' ? 'fs-panel recent-catches' : 'catch-workspace page-enter'} hidden={!['home', 'logs'].includes(section)}>
+      <div className="section-heading">{section === 'home' ? <h2>{t('v22.recent')}</h2> : <h1>{t('v22.nav.logs')}</h1>}{section === 'home' && <a href="#logs">{t('v22.allLogs')} →</a>}</div>
+      {section === 'logs' && <div className="catch-toolbar"><div className="filter-buttons">{[false, true].map(value => <button className="fs-button" key={String(value)} aria-pressed={week === value} onClick={() => { setWeek(value); setRange(recentCatchRange()); list.setOffset(0) }}>{t(value ? 'v22.week' : 'v22.all')}</button>)}</div><input type="search" aria-label={t('v22.search')} placeholder={t('v22.search')} value={query} maxLength={200} onChange={event => setQuery(event.target.value)} /></div>}
+      {source.page.status === 'loading' ? <p role="status">{t('catchLogs.loading')}</p> : source.page.status === 'error' ? <div role="alert"><p>{t('catchLogs.loadFailed')}</p><button className="fs-button" onClick={source.refresh}>{t('catchLogs.retry')}</button></div> : !source.page.data?.items.length ? <div className="workspace-empty"><p>{t(section === 'logs' && (search || week) ? 'v22.noMatches' : 'catchLogs.empty')}</p>{section === 'logs' && (query || week) ? <button className="fs-button" onClick={() => { setQuery(''); setWeek(false); list.setOffset(0) }}>{t('v22.clear')}</button> : <button className="fs-button primary" disabled={submission.unresolved} onClick={() => setView({ mode: 'create' })}>{t('catchLogs.add')}</button>}</div> : <div className={section === 'home' ? 'recent-list' : 'catch-grid'}>{(['home', 'logs'].includes(section) ? source.page.data.items : []).map(card)}</div>}
+      {section === 'logs' && <div className="pagination"><button className="fs-button" disabled={list.offset === 0 || list.page.status !== 'ready'} onClick={() => list.setOffset(Math.max(0, list.offset - list.pageSize))}>{t('catchLogs.previous')}</button><span>{t('catchLogs.page', { page: Math.floor(list.offset / list.pageSize) + 1 })}</span><button className="fs-button" disabled={!list.page.data?.has_more || list.page.status !== 'ready'} onClick={() => list.setOffset(list.offset + list.pageSize)}>{t('catchLogs.next')}</button></div>}
+    </section>
+    {submission.phase !== 'idle' && (
+      <div className="submission-notice" role={submission.phase === 'failed' ? 'alert' : 'status'}>
+        <span>{t(submission.phase === 'success' ? 'catchLogs.saved'
+          : submission.phase === 'failed' ? 'catchLogs.uploadFailed'
+          : submission.phase === 'sending' ? 'catchLogs.saving' : 'v22.waiting')}</span>
+        {submission.unresolved && (
+          <button className="fs-button" onClick={() => setView({ mode: 'waiting' })}>{t('v22.progress')}</button>
+        )}
+        {submission.phase === 'success' && submission.logId && (
+          <button className="fs-button" onClick={() => openDetail(submission.logId!)}>{t('v22.viewCatch')}</button>
+        )}
+      </div>
+    )}
+    {modal && <WorkspaceDialog
+      title={dialogTitle}
+      variant={view.mode === 'detail' ? 'catch-detail' : undefined}
+      closeLabel={photoExpanded ? t('catchLogs.reading.backToDetails') : undefined}
+      contentKey={view.mode === 'detail' ? view.id : view.mode === 'edit' ? 'edit' : undefined}
+      footer={record && !photoExpanded ? detailFooter : undefined}
+      locked={busy || submission.phase === 'sending'}
+      onClose={() => { if (photoExpanded) setPhotoExpanded(false); else setView({ mode: 'closed' }) }}
+    >
+      {(view.mode === 'create' || view.mode === 'waiting') && submission.unresolved ? <div className="workspace-empty"><p role="status">{t(submission.phase === 'sending' ? 'catchLogs.saving' : 'v22.waiting')}</p>{submission.phase !== 'sending' && <button className="fs-button" onClick={() => setView({ mode: 'closed' })}>{t('v22.hide')}</button>}</div>
+        : view.mode === 'create' || view.mode === 'edit' ? <CatchLogForm key={view.mode === 'edit' ? view.record.id : `new-${submission.revision}`} apiBaseUrl={props.apiBaseUrl} onUnauthorized={props.onUnauthorized} record={view.mode === 'edit' ? view.record : undefined} busy={busy} error={error ? t(error) : null} onSubmit={save} onCancel={() => { if (view.mode === 'edit') openDetail(view.record.id); else setView({ mode: 'closed' }) }} />
+        : record ? <CatchLogDetails
+          key={record.id}
+          record={record}
+          apiBaseUrl={props.apiBaseUrl}
+          onUnauthorized={props.onUnauthorized}
+          onApplyPhotoTime={applyPhotoTime}
+          onDeletePhoto={removePhoto}
+          busy={busy || confirmDelete}
+          photoExpanded={photoExpanded}
+          onExpandPhoto={() => setPhotoExpanded(true)}
+        />
+        : <div role="status"><p>{t(detail.status === 'error' ? detail.missing ? 'catchLogs.notFound' : 'catchLogs.loadFailed' : 'catchLogs.loading')}</p>{detail.status === 'error' && <button className="fs-button" onClick={retry}>{t('catchLogs.retry')}</button>}</div>}
+    </WorkspaceDialog>}
+  </>
 }

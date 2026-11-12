@@ -8,8 +8,8 @@ const state = {
 };
 const words = {
   zh: {
-    home:'今日總覽', map:'私人水域', logs:'魚獲野帳', gear:'裝備組合', ai:'AI 戰情室',
-    homeShort:'總覽',mapShort:'水域',logsShort:'野帳',gearShort:'裝備',aiShort:'戰情室',
+    home:'今日總覽', map:'釣魚地圖', logs:'魚獲野帳', gear:'裝備組合', ai:'AI 戰情室',
+    homeShort:'總覽',mapShort:'地圖',logsShort:'野帳',gearShort:'裝備',aiShort:'戰情室',
     workspace:'個人工作台', prototype:'互動概念稿', private:'僅自己可見', demo:'示意資料',
     newAccount:'新帳號預覽',newShort:'新帳號', record:'記錄魚獲',sampleUser:'示意釣手',personal:'私人釣魚空間',
     noteTitle:'經驗，是最好的釣具。',noteText:'每次留下的紀錄，都讓下一次出釣更有依據。',
@@ -23,7 +23,7 @@ const words = {
     noEvidence:'尚無個人紀錄 · 此處僅示意初次引導',
     overcast:'多雲時晴', forecast:'預報示意', rain:'降雨機率', wind:'東北風',pressure:'氣壓',
     hourly:'逐時預報',weatherSource:'Open-Meteo · 非即時資料',
-    watersTitle:'熟悉的水，新的發現。',watersSub:'YOUR WATERS', allWaters:'打開水域圖',
+    watersTitle:'熟悉的水，新的發現。',watersSub:'YOUR WATERS', allWaters:'釣魚地圖',
     prev:'上一片水域',next:'下一片水域',lastVisit:'最近記錄',records:'筆魚獲',
     recent:'最近留下的經驗',recentSub:'FIELD JOURNAL',allLogs:'全部紀錄',
     insightTitle:'不是別人的熱點。<br>是你累積的路線。',
@@ -45,7 +45,7 @@ const words = {
     ask1:'只有一小時，怎麼安排？',ask2:'這組裝備適合什麼釣法？',ask3:'回顧我最近的魚獲',
     chatPlaceholder:'例如：下午只有一小時，想試試岸邊的草區⋯',send:'送出',chatHint:'示意對話，不會送到模型。請勿填入私人資訊。',
     noRecords:'還沒有魚獲紀錄',noRecordsText:'從第一筆開始。照片不是必填，魚種不確定也可以如實記錄。',firstCatch:'記下第一筆魚獲',
-    noWaters:'你的水域地圖，從第一筆開始。',noWatersText:'記錄魚獲並確認水域後，在這裡回顧自己的足跡。',
+    noWaters:'釣魚地圖，從第一筆魚獲開始。',noWatersText:'記錄魚獲並確認水域後，在這裡回顧自己的足跡。',
     noMatches:'找不到符合的紀錄',noMatchesText:'試試其他魚種、釣法或水域名稱。',
     newTitle:'留下這次魚獲',editTitle:'編輯魚獲紀錄',formSubtitle:'探索表單 · 僅暫存在此頁，不會上傳',
     photos:'先留一張照片',photosHint:'選填，最多 2 張 JPEG／PNG。此草稿不轉換 HEIC 或讀取 EXIF。',
@@ -75,8 +75,8 @@ const words = {
     activeContext:'本次勾選',noData:'尚無資料',notSet:'未填寫',gearUntitled:'我的裝備組合',
   },
   en: {
-    home:'Overview',map:'My waters',logs:'Catch journal',gear:'Gear setups',ai:'Strategy room',
-    homeShort:'Today',mapShort:'Waters',logsShort:'Journal',gearShort:'Gear',aiShort:'Strategy',
+    home:'Overview',map:'Fishing map',logs:'Catch journal',gear:'Gear setups',ai:'Strategy room',
+    homeShort:'Today',mapShort:'Map',logsShort:'Journal',gearShort:'Gear',aiShort:'Strategy',
     workspace:'YOUR WORKSPACE',prototype:'Interactive concept',private:'Only you',demo:'Sample data',newAccount:'Preview new account',newShort:'New',
     record:'Log a catch',sampleUser:'Sample angler',personal:'Your private fieldbook',
     noteTitle:'Experience is your best tackle.',noteText:'Every observation gives your next trip a little more direction.',
@@ -86,7 +86,7 @@ const words = {
     adviceEmptyTitle:'Your first trip.<br>A fresh perspective.',adviceEmptyText:'Pick a stretch of water, check the conditions, and talk through a plan. Your own records will give future advice more context.',
     discuss:'Talk through the plan',basis:'Why this direction?',evidence:'Context: weather, 3 sample catches & your gear',noEvidence:'No personal records yet · onboarding concept',
     overcast:'Partly cloudy',forecast:'Sample forecast',rain:'Rain chance',wind:'NE wind',pressure:'Pressure',hourly:'Hourly forecast',weatherSource:'Open-Meteo · sample only',
-    watersTitle:'Familiar waters. Fresh eyes.',watersSub:'YOUR WATERS',allWaters:'Open my map',prev:'Previous water',next:'Next water',lastVisit:'Last recorded',records:'catches',
+    watersTitle:'Familiar waters. Fresh eyes.',watersSub:'YOUR WATERS',allWaters:'Fishing map',prev:'Previous water',next:'Next water',lastVisit:'Last recorded',records:'catches',
     recent:'The stories you bring back',recentSub:'FIELD JOURNAL',allLogs:'All catches',insightTitle:'Not someone else’s spot.<br>Your own experience.',
     insightText:'Place catches on your map. Revisit the location, timing, and tackle. Build a picture that belongs only to you.',explore:'Explore my waters',
     footer:'LAYOUT STUDY A / FIELDWORK',footerNote:'Sample content · no network or storage · reload to reset',
@@ -97,7 +97,7 @@ const words = {
     gearTitle:'Know your setup. Find your rhythm.',gearSub:'Keep familiar combinations ready. Optionally link them to a catch or bring them into a discussion.',newGear:'New setup',edit:'Edit',useGear:'Discuss this setup',
     rod:'Rod',reel:'Reel',line:'Line',lure:'Lure / rig',gearAddTitle:'Make room for your next setup',gearAddText:'Start with the combination you reach for most.',gearSample:'Setup fields are a design proposal, not a finalized schema.',
     aiTitle:'Put your experience on the table.',aiSub:'Weather, catches, locations and tackle. One focused conversation.',chatTitle:'Plan this trip',mockAi:'Interactive sample · no AI connected',
-    context:'Context for this conversation',contextText:'Choose what to bring in. Only your own records.',contextWeather:'Weather',contextLogs:'My catches',contextMap:'My waters',contextGear:'My setup',
+    context:'Context for this conversation',contextText:'Choose what to bring in. Only your own records.',contextWeather:'Weather',contextLogs:'My catches',contextMap:'Fishing map',contextGear:'My setup',
     contextCaution:'Sample replies are not live analysis or guarantees of catches or safety. The real product must show data freshness and gaps.',
     hello:'What kind of trip do you have in mind?',helloText:'A familiar bank or somewhere new? Tell me your target species and how much time you have. We can narrow it down together.',
     ask1:'I have one hour. Where do I start?',ask2:'What can I do with this setup?',ask3:'Review my recent catches',chatPlaceholder:'For example: one hour this afternoon, fishing the weed edge…',send:'Send',chatHint:'Scripted demo only. Nothing is sent to a model. Do not enter private information.',
@@ -155,6 +155,8 @@ let toastTimer;
 let dialogFocus;
 let lastRenderedView = null;
 let photoDraft = [];
+let catchPositionDraft = null;
+let positionPicker = null;
 const ownedUrls = new Set();
 
 // 依目前語言取得文案，讓整份獨立草稿共用同一套切換狀態。
@@ -272,7 +274,7 @@ function waterCard(water, index) {
 // 共用插畫或本機照片的呈現，照片不會離開瀏覽器。
 function catchImage(record){return record.photos.length?`<img src="${escapeHtml(record.photos[0])}" alt="${escapeHtml(record.id.startsWith('local-')?nameOf(species,record.species):localized(['釣行攝影示意','Illustrative outing photograph']))}" width="1000" height="667" loading="lazy">`:fishArt();}
 // 首頁最近紀錄採輕量列，不與主要建議競爭視覺焦點。
-function recentRow(record){return `<button class="recent-row" data-action="catch-detail" data-id="${record.id}"><div class="recent-art">${catchImage(record)}</div><div><h3>${nameOf(species,record.species)}${record.size?` <span class="muted mono">${escapeHtml(record.size)} cm</span>`:''}</h3><p>${waterName(record.water)} · ${nameOf(methods,record.method)}</p></div><span class="date mono">${record.date.slice(5).replace('-','.')}</span>${icon('right')}</button>`;}
+function recentRow(record){return `<button class="recent-row" data-action="catch-detail" data-id="${record.id}"><div class="recent-art">${catchImage(record)}</div><div><h3>${nameOf(species,record.species)}${record.size?` <span class="muted mono">${escapeHtml(record.size)} cm</span>`:''}</h3><p>${waterLabel(record.water)} · ${nameOf(methods,record.method)}</p></div><span class="date mono">${record.date.slice(5).replace('-','.')}</span>${icon('right')}</button>`;}
 // 空帳號與空搜尋都有具體下一步，不顯示虛假的分析結果。
 function emptyPanel(title,description,button=true){return `<div class="empty">${icon('leaf')}<h2>${t(title)}</h2><p>${t(description)}</p>${button?`<button class="btn green" data-action="new-catch">${icon('plus')}${t('firstCatch')}</button>`:''}</div>`;}
 // 魚獲列表獨立為可搜尋工作區，避免首頁無限增長。
@@ -283,16 +285,70 @@ function catchResults(){
   if(!list.length)return emptyPanel('noRecords','noRecordsText');
   if(state.logFilter==='recent')list=list.filter(record=>record.date>='2026-10-27'&&record.date<='2026-11-02');
   const q=state.query.toLocaleLowerCase().trim();
-  list=list.filter(record=>[...species[record.species],...methods[record.method],waterName(record.water)].join(' ').toLocaleLowerCase().includes(q));
-  return list.length?list.map(record=>`<button class="catch-card" data-action="catch-detail" data-id="${record.id}"><div class="catch-image">${catchImage(record)}<span class="pill">${nameOf(methods,record.method)}</span>${record.photos.length?'':`<span class="illustration-label">${t('illustration')}</span>`}</div><div class="catch-info"><div class="row spread wrap"><h3>${nameOf(species,record.species)}</h3><span class="mono">${record.size?`${escapeHtml(record.size)} <small>cm</small>`:'—'}</span></div><p>${waterName(record.water)}</p><div class="catch-meta"><span class="mono">${escapeHtml(record.date)} / ${escapeHtml(record.time)}</span><span class="row">${icon('lock')}${t('private')}</span></div></div></button>`).join(''):emptyPanel('noMatches','noMatchesText',false);
+  list=list.filter(record=>[...species[record.species],...methods[record.method],waterLabel(record.water)].join(' ').toLocaleLowerCase().includes(q));
+  return list.length?list.map(record=>`<button class="catch-card" data-action="catch-detail" data-id="${record.id}"><div class="catch-image">${catchImage(record)}<span class="pill">${nameOf(methods,record.method)}</span>${record.photos.length?'':`<span class="illustration-label">${t('illustration')}</span>`}</div><div class="catch-info"><div class="row spread wrap"><h3>${nameOf(species,record.species)}</h3><span class="mono">${record.size?`${escapeHtml(record.size)} <small>cm</small>`:'—'}</span></div><p>${waterLabel(record.water)}</p><div class="catch-meta"><span class="mono">${escapeHtml(record.date)} / ${escapeHtml(record.time)}</span><span class="row">${icon('lock')}${t('private')}</span></div></div></button>`).join(''):emptyPanel('noMatches','noMatchesText',false);
 }
-// 繪製虛構底圖和可點擊魚獲標記；縮放時標記與底圖一起移動。
-function mapPage(){
-  const list=visibleCatches().filter(record=>record.water!==''&&Number(record.water)===state.water);
-  const selected=list.find(record=>record.id===state.pin)||list[0];
-  if(selected)state.pin=selected.id;
-  return `${heading('mapTitle','mapSub','PERSONAL ATLAS')}<div class="toolbar"><div class="segmented">${waters.map((water,i)=>`<button data-action="map-water" data-id="${i}" aria-pressed="${state.water===i}">${waterName(i)}</button>`).join('')}</div><span class="pill">${icon('pin')}${list.length} ${t('records')}</span></div><div class="map-workspace"><div class="map-canvas"><div class="map-scene" id="map-scene" style="transform:scale(${state.zoom})"><svg class="map-drawing" viewBox="0 0 700 580" preserveAspectRatio="none" aria-hidden="true"><rect width="700" height="580" fill="var(--map-land)"/><g fill="none" stroke="var(--map-contour)" stroke-width="1.2" opacity=".75"><path d="M-50 90C150 10 210 180 390 100S580 10 760 85M-50 105C150 25 210 195 390 115S580 25 760 100M-50 120C150 40 210 210 390 130S580 40 760 115M-50 135C150 55 210 225 390 145S580 55 760 130M-50 150C150 70 210 240 390 160S580 70 760 145M-50 165C150 85 210 255 390 175S580 85 760 160M-50 180C150 100 210 270 390 190S580 100 760 175M-50 450C150 370 210 540 390 460S580 370 760 445M-50 465C150 385 210 555 390 475S580 385 760 460M-50 480C150 400 210 570 390 490S580 400 760 475M-50 495C150 415 210 585 390 505S580 415 760 490"/></g><path d="M460-40C350 60 470 160 360 230S255 330 345 390s90 100 50 230" stroke="var(--map-shore)" stroke-width="155" fill="none"/><path d="M460-40C350 60 470 160 360 230S255 330 345 390s90 100 50 230" stroke="var(--mint)" stroke-width="130" fill="none"/><path d="M460-40C350 60 470 160 360 230S255 330 345 390s90 100 50 230" stroke="var(--map-contour)" stroke-width="1" fill="none" opacity=".5"/><path d="M95 580C120 430 180 420 172 300S230 60 160-20" fill="none" stroke="var(--map-road)" stroke-width="7"/><path d="M95 580C120 430 180 420 172 300S230 60 160-20" fill="none" stroke="var(--muted)" stroke-width="1" stroke-dasharray="4 5"/><g fill="var(--green)" opacity=".27"><circle cx="535" cy="230" r="50"/><circle cx="572" cy="255" r="45"/><circle cx="530" cy="280" r="49"/><circle cx="90" cy="160" r="50"/><circle cx="60" cy="200" r="40"/></g></svg>${list.map((record,i)=>`<button class="map-pin" data-action="pin" data-id="${record.id}" style="left:${record.x}%;top:${record.y}%" aria-label="${nameOf(species,record.species)}, ${record.date}" aria-pressed="${selected?.id===record.id}">${String(i+1).padStart(2,'0')}</button>`).join('')}</div><div class="map-title">${waterName(state.water)}</div><div class="map-tools"><button class="btn icon-only" data-action="zoom-in" aria-label="${t('zoomIn')}">${icon('plus')}</button><button class="btn icon-only" data-action="zoom-out" aria-label="${t('zoomOut')}">${icon('minus')}</button><button class="btn icon-only" data-action="zoom-reset" aria-label="${t('resetMap')}">${icon('reset')}</button></div><div class="map-caption">${t('schematic')}</div>${!list.length?`<div class="map-empty"><h3>${t('noWaters')}</h3><p>${t('noWatersText')}</p><button class="btn green" data-action="new-catch">${t('record')}</button></div>`:''}</div><aside class="map-detail">${selected?mapDetail(selected):`<div class="eyebrow">FIELD NOTES</div><h2>${t('noRecords')}</h2><p>${t('mapNote')}</p>`}</aside></div>`;
+// 底圖的水域標籤來自示意資料，沒有魚獲時也會顯示。
+function waterLabel(index) {
+  const water = waters[index];
+  return water ? localized([water.zh, water.en]).split(' · ')[0] : t('notSet');
 }
+
+// 從魚獲紀錄讀取已確認的位置。
+function catchPosition(record) {
+  if (!waters[record.water] || !Number.isFinite(record.x) || !Number.isFinite(record.y)) return null;
+  return {water:Number(record.water), x:record.x, y:record.y};
+}
+
+// 重用本機地形示意，依水域切換湖泊、溪流與埤塘的輪廓。
+function mapArt(water) {
+  const shapes = [
+    'M195 192C235 97 420 105 487 159S536 291 465 350 292 411 224 344 154 264 195 192Z',
+    'M358-30C520 45 258 120 374 210S222 323 325 396 391 502 300 630L413 630C500 500 466 412 397 360S489 270 450 208 351 145 470 71L480-30Z',
+    'M169 290C155 200 247 126 384 147S518 231 501 304 431 422 324 407 186 385 169 290Z',
+  ];
+  const contours = Array.from({length:15}, (_, i) => {
+    const y = i * 43 - 24;
+    return `<path d="M-20 ${y}C180 ${y - 50} 252 ${y + 48} 420 ${y - 6}S602 ${y - 54} 720 ${y - 18}"/>`;
+  }).join('');
+  return `<svg class="map-drawing" viewBox="0 0 700 580" preserveAspectRatio="none" aria-hidden="true">
+    <rect width="700" height="580" fill="var(--map-land)"/>
+    <g fill="none" stroke="var(--map-contour)" opacity=".72">${contours}</g>
+    <path d="M20 530Q175 434 146 339T205 89L282 9M710 464Q539 455 544 327T597 126L690 67" fill="none" stroke="var(--map-road)" stroke-width="4" stroke-dasharray="8 6"/>
+    <path d="${shapes[water]}" fill="#174a54" stroke="var(--map-shore)" stroke-width="14"/>
+    <path d="${shapes[water]}" fill="none" stroke="#42878b" stroke-width="2"/>
+  </svg><span class="demo-water-label">${escapeHtml(waterLabel(water))}</span>`;
+}
+
+// 地圖標記直接來自有位置的魚獲紀錄。
+function mapPage() {
+  const list = visibleCatches().filter(record => catchPosition(record)?.water === state.water);
+  const selected = list.find(record => record.id === state.pin) ?? list[0];
+  state.pin = selected?.id ?? null;
+  const catchPins = list.map((record, i) => `<button class="map-pin" data-action="pin" data-id="${record.id}"
+    style="left:${record.x}%;top:${record.y}%" aria-label="${escapeHtml(nameOf(species,record.species))}, ${record.date}"
+    aria-pressed="${record.id === selected?.id}">${String(i + 1).padStart(2,'0')}</button>`).join('');
+  return `${heading('mapTitle','mapSub','PERSONAL ATLAS')}
+    <div class="toolbar">
+      <div class="segmented">${waters.map((_,i) => `<button data-action="map-water" data-id="${i}" aria-pressed="${state.water === i}">${waterLabel(i)}</button>`).join('')}</div>
+    </div>
+    <div class="map-workspace">
+      <div class="map-canvas">
+        <div class="map-scene" id="map-scene" style="transform:scale(${state.zoom})">${mapArt(state.water)}${catchPins}</div>
+        <div class="map-tools">
+          <button class="btn icon-only" data-action="zoom-in" aria-label="${t('zoomIn')}">${icon('plus')}</button>
+          <button class="btn icon-only" data-action="zoom-out" aria-label="${t('zoomOut')}">${icon('minus')}</button>
+          <button class="btn icon-only" data-action="zoom-reset" aria-label="${t('resetMap')}">${icon('reset')}</button>
+        </div>
+        <div class="map-caption">${t('schematic')}</div>
+      </div>
+      <aside class="map-detail">
+        ${selected ? mapDetail(selected)
+          : `<h2>${escapeHtml(waterLabel(state.water))}</h2><p>${t('mapBlank')}</p>`}
+      </aside>
+    </div>`;
+}
+
 // 地圖選擇與魚獲詳情共用同一筆示意資料。
 function mapDetail(record){return `<div class="eyebrow muted">${t('mapSelected')}</div><div class="catch-image">${catchImage(record)}${record.photos.length?'':`<span class="illustration-label">${t('illustration')}</span>`}</div><h2>${nameOf(species,record.species)}</h2>${recordDetails(record)}<p>${escapeHtml(record.notes)||t('noteDefault')}</p><button class="btn green" data-action="catch-detail" data-id="${record.id}">${t('showCatch')}${icon('arrow')}</button>`;}
 // 共用魚獲的描述欄位，沒有值時明確顯示未填寫。
@@ -326,10 +382,11 @@ function focusVisibleControl(selector) {
 // 短暫通知只說明本頁的示意操作，不聲稱上傳成功。
 function toast(message){const target=document.getElementById('toast');clearTimeout(toastTimer);target.textContent=message;target.classList.add('show');toastTimer=setTimeout(()=>target.classList.remove('show'),3500);}
 // 使用原生 dialog 的焦點圈與 Escape 行為，關閉後回到觸發控制項。
-function openDialog(title,body,footer='',subtitle=''){
+function openDialog(title,body,footer='',subtitle='',{catchDetail=false,headerActions=''}={}){
   const dialog=document.getElementById('editor');
   if(!dialog.open)dialogFocus=document.activeElement;
-  dialog.innerHTML=`<div class="dialog-head"><div><h2 id="dialog-title">${title}</h2>${subtitle?`<small>${subtitle}</small>`:''}</div><button class="btn ghost icon-only" data-action="close" aria-label="${t('close')}">${icon('close')}</button></div>${body}${footer?`<div class="dialog-footer">${footer}</div>`:''}`;
+  dialog.classList.toggle('catch-detail-dialog',catchDetail);
+  dialog.innerHTML=`<div class="dialog-head"><div><h2 id="dialog-title">${title}</h2>${subtitle?`<small>${subtitle}</small>`:''}</div>${headerActions}<button class="btn ghost icon-only" data-action="close" aria-label="${t('close')}">${icon('close')}</button></div>${body}${footer?`<div class="dialog-footer">${footer}</div>`:''}`;
   if(!dialog.open)dialog.showModal();
   dialog.scrollTop=0;dialog.querySelector('[data-action=close]').focus({preventScroll:true});
 }
@@ -342,20 +399,220 @@ function catchForm(id){
   const existing=catches.find(record=>record.id===id);
   const record=existing||{species:'',method:'',size:'',date:'2026-11-02',time:'07:00',water:'',gear:'',notes:'',photos:[]};
   photoDraft=[...record.photos];
+  catchPositionDraft=catchPosition(record);
   const body=`<form id="catch-form" data-id="${id||''}"><div class="dialog-body"><div id="form-error" class="error" role="alert"></div><div class="form-grid">
     ${!existing?`<div class="form-field full"><label class="photo-drop">${icon('camera')}<strong>${t('photos')}</strong><small>${t('photosHint')}</small><input type="file" id="photo-input" accept="image/jpeg,image/png" multiple aria-label="${t('photos')}"></label><div id="photo-previews" class="photo-previews"></div></div>`:''}
     <label class="form-field full">${t('species')} *<select name="species" required>${option('',t('selectSpecies'),record.species)}${Object.keys(species).map(key=>option(key,nameOf(species,key),record.species)).join('')}</select></label>
     <label class="form-field">${t('method')} *<select name="method" required>${option('',t('selectMethod'),record.method)}${Object.keys(methods).map(key=>option(key,nameOf(methods,key),record.method)).join('')}</select></label>
     <label class="form-field">${t('size')} · cm (${t('optional')})<input name="size" type="number" min="1" max="300" step="0.1" value="${escapeHtml(record.size)}" placeholder="—"></label>
     <label class="form-field">${t('date')} *<input name="date" type="date" value="${record.date}" max="2026-11-02" required></label><label class="form-field">${t('time')} *<input name="time" type="time" value="${record.time}" required></label>
-    <label class="form-field full">${t('location')} (${t('optional')})<select name="water">${option('',t('chooseWater'),record.water)}${waters.map((water,i)=>option(i,waterName(i),record.water)).join('')}</select><small>${t('formLocationNote')}</small></label>
+    <div class="form-field full" id="catch-position">${catchPositionField()}</div>
     <label class="form-field full">${t('gear')} (${t('optional')})<select name="gear">${option('',t('chooseGear'),record.gear)}${visibleGears().map(gear=>option(gear.id,localized(gear.name),record.gear)).join('')}</select></label>
     <label class="form-field full">${t('notes')} (${t('optional')})<textarea name="notes" maxlength="500" placeholder="${t('notesPlaceholder')}">${escapeHtml(record.notes)}</textarea></label></div><p class="form-note">${t('formDisclaimer')}</p></div>
     <div class="dialog-footer"><button type="button" class="btn" data-action="close">${t('cancel')}</button><button type="submit" class="btn primary">${t('save')}${icon('check')}</button></div></form>`;
   openDialog(t(existing?'editTitle':'newTitle'),body,'',t('formSubtitle'));
 }
+// 在表單內顯示目前確認的地點，保留略過與清除的入口。
+function catchPositionField() {
+  const point = catchPositionDraft;
+  return `<span>${t('catchPosition')} · ${t('optional')}</span>
+    <div class="row wrap">
+      <button type="button" class="btn" data-action="pick-catch-position">${icon('pin')}${t(point ? 'changePosition' : 'choosePosition')}</button>
+      ${point ? `<button type="button" class="text-link" data-action="remove-catch-position">${t('removePosition')}</button>` : ''}
+    </div>
+    <small>${point ? escapeHtml(waterLabel(point.water)) : t('positionOptional')}</small>`;
+}
+
+// 詳情顯示水域名稱，並連回這筆魚獲的地圖標記。
+function catchPositionActions(record, point) {
+  return `<div class="catch-position-actions">
+    <strong>${escapeHtml(waterLabel(point.water))}</strong>
+    <button class="btn" data-action="show-catch-on-map" data-id="${record.id}">${t('viewOnMap')}</button>
+  </div>`;
+}
+
+// 選點時暫藏原表單，返回後可繼續使用原欄位及照片。
+function openPositionPicker() {
+  const dialog = document.getElementById('editor');
+  const form = document.getElementById('catch-form');
+  const point = catchPositionDraft;
+  const title = t('choosePosition');
+  const heading = dialog.querySelector('#dialog-title');
+  positionPicker = {water:point?.water ?? state.water, point, formTitle:heading.textContent, scroll:dialog.scrollTop};
+  const panel = `<section id="position-picker" aria-label="${title}">
+    <div class="dialog-body position-picker-body">
+      <label class="form-field">${t('searchWater')}<input id="position-search" type="search" placeholder="${t('searchWaterHint')}" autocomplete="off"></label>
+      <div class="position-waters" id="position-waters" role="group" aria-label="${t('searchWater')}"></div>
+      <div class="position-map">
+        <div id="position-art" aria-hidden="true"></div>
+        <button type="button" class="position-hit-area" data-action="position-drop" aria-label="${t('dropPin')}"></button>
+        <small>${t('schematic')}</small>
+      </div>
+      <p id="position-status" class="muted" role="status"></p>
+      <div class="row wrap"><button type="button" class="btn" data-action="position-example">${icon('pin')}${t('examplePosition')}</button></div>
+    </div>
+    <div class="dialog-footer">
+      <button type="button" class="btn" data-action="position-cancel">${t('cancel')}</button>
+      <button type="button" class="btn primary" data-action="position-confirm">${t('confirmPosition')}</button>
+    </div>
+  </section>`;
+  form.hidden = true;
+  form.insertAdjacentHTML('afterend',panel);
+  heading.textContent = title;
+  dialog.scrollTop = 0;
+  renderPositionWaters();
+  updatePositionMap();
+  document.getElementById('position-search').focus({preventScroll:true});
+}
+
+// 搜尋水域只移動畫面。使用者在地圖放標記後才選定座標。
+function renderPositionWaters() {
+  const search = document.getElementById('position-search');
+  if (!search) return;
+  const query = search.value.trim().toLocaleLowerCase();
+  const choices = waters.map((water, index) => ({water, index})).filter(({water}) =>
+    [water.zh, water.en].some(name => name.toLocaleLowerCase().includes(query)));
+  document.getElementById('position-waters').innerHTML = choices.length
+    ? choices.map(({index}) => `<button type="button" class="btn" data-action="position-water" data-id="${index}" aria-pressed="${positionPicker.water === index}">${escapeHtml(waterLabel(index))}</button>`).join('')
+    : `<p class="muted" role="status">${t('noWaterMatches')}</p>`;
+}
+
+// 只更新地圖內容及確認狀態，保留操作中的按鈕與輸入焦點。
+function updatePositionMap() {
+  const {point, water} = positionPicker;
+  document.getElementById('position-art').innerHTML = mapArt(water) + (point
+    ? `<span class="position-marker" style="left:${point.x}%;top:${point.y}%">${icon('pin')}</span>` : '');
+  document.getElementById('position-status').textContent = point
+    ? `${t('selectedPosition')} · ${waterLabel(point.water)}`
+    : t('positionHint');
+  document.querySelector('[data-action="position-confirm"]').disabled = !point;
+}
+
+// 點按與方向鍵使用同一組範圍，確保標記留在示意地圖內。
+function setPositionPoint(x, y) {
+  positionPicker.point = {water:positionPicker.water,x:Math.min(94,Math.max(6,x)),y:Math.min(94,Math.max(6,y))};
+  updatePositionMap();
+}
+
+// 取消選點或確認後回到原表單，保留已輸入的內容。
+function returnToCatchForm() {
+  const dialog = document.getElementById('editor');
+  const form = document.getElementById('catch-form');
+  document.getElementById('position-picker').remove();
+  form.hidden = false;
+  document.getElementById('catch-position').innerHTML = catchPositionField();
+  dialog.querySelector('#dialog-title').textContent = positionPicker.formTitle;
+  dialog.scrollTop = positionPicker.scroll;
+  positionPicker = null;
+  form.querySelector('[data-action="pick-catch-position"]').focus({preventScroll:true});
+}
+
+// 確認位置先回填表單，和魚獲一起儲存。
+function confirmPositionPicker() {
+  if (!positionPicker.point) return;
+  catchPositionDraft = positionPicker.point;
+  returnToCatchForm();
+}
+
+// 從詳情回到標記所在的水域。
+function showCatchOnMap(id) {
+  const record = catches.find(item => item.id === id);
+  const point = record && catchPosition(record);
+  if (!point) return;
+  state.water = point.water;
+  state.pin = id;
+  state.zoom = 1;
+  document.getElementById('editor').close();
+  navigate('map');
+}
+
 // 顯示魚獲詳情，編輯與刪除維持在這個上下文裡。
-function catchDetail(id){const record=catches.find(item=>item.id===id);if(!record)return;openDialog(nameOf(species,record.species),`<div class="dialog-body"><div class="detail-photo">${catchImage(record)}</div>${!record.id.startsWith('local-')?`<p class="photo-source-note">${localized(['釣行攝影示意，非這筆魚獲的實際照片。','Illustrative outing photography, not a photograph of this catch.'])}</p>`:''}<div class="row spread wrap"><span class="pill">${icon('pin')}${waterName(record.water)}</span><span class="pill">${icon('lock')}${t('private')}</span></div>${recordDetails(record)}<div class="form-note">${t('gear')}：${escapeHtml(gearName(record.gear))}</div><p class="form-note">${escapeHtml(record.notes)||t('noteDefault')}</p><p class="hint-line">${t('formDisclaimer')}</p></div>`,`<button class="btn ghost danger" data-action="delete-catch" data-id="${id}">${t('delete')}</button><span class="spacer"></span><button class="btn green" data-action="edit-catch" data-id="${id}">${t('edit')}</button>`,t('details'));}
+function catchDetail(id, photoIndex=0) {
+  const record=catches.find(item=>item.id===id);
+  if(!record)return;
+  const missing=localized(['未記錄','Not recorded']);
+  const point=catchPosition(record);
+  const title=localized(['魚獲詳情','Catch details']);
+  const photo=record.photos[photoIndex];
+  const name=nameOf(species,record.species);
+  const preview=localized(['釣行攝影示意','Illustrative outing photograph']);
+  const photoAlt=record.id.startsWith('local-')?name:preview;
+  const image=photo
+    ? `<div class="catch-detail-frame" data-photo-status="loading">
+      <button class="catch-detail-photo-open" data-action="detail-full" aria-label="${localized(['查看完整照片','View full photo'])}" aria-disabled="true">
+        <img class="catch-detail-image" src="${escapeHtml(photo)}" alt="${escapeHtml(photoAlt)}">
+        <span>${localized(['查看完整照片','View full photo'])}</span>
+      </button>
+      <div class="catch-detail-frame-loading" role="status">${localized(['正在載入照片…','Loading photos…'])}</div>
+      <div class="catch-detail-frame-error">
+        <p role="status">${localized(['照片載入失敗','Photo unavailable'])}</p>
+        <button class="btn" data-action="detail-photo" data-id="${id}" data-index="${photoIndex}">${localized(['再試一次','Try again'])}</button>
+      </div>
+    </div>`
+    : `<p class="catch-detail-no-photo">${localized(['無照片','No photo'])}</p>`;
+  const selector=record.photos.length>1 ? `<div class="catch-detail-photo-picker" role="group" aria-label="${localized(['選擇照片','Select photo'])}">
+    ${record.photos.map((_,index)=>`<button class="btn" data-action="detail-photo" data-id="${id}" data-index="${index}" aria-pressed="${index===photoIndex}">${localized([`第 ${index+1} 張`,`Photo ${index+1}`])}</button>`).join('')}
+  </div>` : '';
+  const tiles=[
+    [localized(['魚種','Species']),escapeHtml(record.species?name:missing)],
+    [localized(['尺寸','Measurements']),`<dl><div><dt>${localized(['體長','Length'])}</dt><dd>${record.size?`${escapeHtml(record.size)} cm`:missing}</dd></div><div><dt>${localized(['重量','Weight'])}</dt><dd>${record.weight?`${escapeHtml(record.weight)} g`:missing}</dd></div></dl>`],
+    [localized(['釣行摘要','Catch summary']),`<dl><div><dt>${t('method')}</dt><dd>${escapeHtml(record.method?nameOf(methods,record.method):missing)}</dd></div><div><dt>${t('date')}</dt><dd>${escapeHtml(record.date||missing)}</dd></div><div><dt>${t('time')}</dt><dd>${escapeHtml(record.time||missing)}</dd></div></dl>`,true],
+    [localized(['裝備','Gear']),null],
+    [localized(['天氣','Weather']),null],
+    [t('catchPosition'),point?catchPositionActions(record,point):null,true],
+    [localized(['備註','Notes']),escapeHtml(record.notes||missing),true],
+  ];
+  const body=`<div class="catch-detail-scroll">
+    ${image}
+    <div class="catch-detail-content">
+      ${selector}
+      ${photo&&!record.id.startsWith('local-')?`<p class="photo-source-note">${preview}</p>`:''}
+      <div class="catch-detail-privacy"><span class="pill">${icon('lock')}${t('private')}</span></div>
+      <div class="catch-detail-bento">${tiles.map(([label,value,wide])=>`<section class="catch-detail-tile${wide?' catch-detail-tile-wide':''}"><h3>${label}</h3><div>${value??missing}</div></section>`).join('')}</div>
+    </div>
+  </div><div class="catch-detail-full" hidden tabindex="-1"></div>`;
+  const footer=`<button class="btn ghost danger" data-action="delete-catch" data-id="${id}">${t('delete')}</button><span class="spacer"></span><button class="btn green" data-action="edit-catch" data-id="${id}">${t('edit')}</button>`;
+  const headerActions=`<button class="lang" data-action="detail-language" data-id="${id}" data-index="${photoIndex}" aria-label="${localized(['Switch to English','切換為繁體中文'])}">${localized(['EN','中文'])}</button>`;
+  openDialog(title,body,footer,'',{catchDetail:true,headerActions});
+}
+// 完整照片使用同一個彈窗，保留所選照片與詳情捲動位置。
+function showFullCatchPhoto(dialog, returnScroll) {
+  const preview=dialog.querySelector('.catch-detail-scroll');
+  const image=preview?.querySelector('.catch-detail-image');
+  const full=dialog.querySelector('.catch-detail-full');
+  if(!image||!full)return;
+  full.dataset.returnScroll=String(returnScroll??preview.scrollTop);
+  const fullImage=image.cloneNode();
+  fullImage.removeAttribute('class');
+  full.replaceChildren(fullImage);
+  preview.hidden=true;
+  dialog.querySelector('.dialog-footer').hidden=true;
+  full.hidden=false;
+  dialog.querySelector('#dialog-title').textContent=localized(['完整照片','Full photo']);
+  const back=dialog.querySelector('[data-action="close"]');
+  back.dataset.action='detail-back';
+  back.setAttribute('aria-label',localized(['返回魚獲詳情','Back to catch details']));
+  back.innerHTML=icon('left');
+  full.focus({preventScroll:true});
+}
+
+// 先恢復詳情的捲動位置，再把焦點還給照片預覽。
+function returnToCatchDetail(dialog) {
+  const preview=dialog.querySelector('.catch-detail-scroll');
+  const full=dialog.querySelector('.catch-detail-full');
+  full.hidden=true;
+  full.replaceChildren();
+  preview.hidden=false;
+  dialog.querySelector('.dialog-footer').hidden=false;
+  preview.scrollTop=Number(full.dataset.returnScroll);
+  dialog.querySelector('#dialog-title').textContent=localized(['魚獲詳情','Catch details']);
+  const back=dialog.querySelector('[data-action="detail-back"]');
+  back.dataset.action='close';
+  back.setAttribute('aria-label',t('close'));
+  back.innerHTML=icon('close');
+  preview.querySelector('[data-action="detail-full"]').focus({preventScroll:true});
+}
+
 // 刪除需二次確認，僅刪本頁示意資料。
 function confirmDelete(id){openDialog(t('deleteTitle'),`<div class="dialog-body confirmation"><p>${t('deleteText')}</p></div>`,`<button class="btn" data-action="catch-detail" data-id="${id}">${t('cancel')}</button><button class="btn primary" data-action="confirm-delete" data-id="${id}">${t('confirmDelete')}</button>`);}
 // 裝備組合編輯是探索提案，不變更正式資料模型。
@@ -385,7 +642,62 @@ function handleAction(event){
     case 'new-catch':catchForm();break;
     case 'edit-catch':catchForm(id);break;
     case 'catch-detail':catchDetail(id);break;
-    case 'close':dialog.close();break;
+    case 'detail-full':if(button.getAttribute('aria-disabled')==='false')showFullCatchPhoto(dialog);break;
+    case 'detail-back':returnToCatchDetail(dialog);break;
+    case 'detail-photo': {
+      const scroll=dialog.querySelector('.catch-detail-scroll').scrollTop;
+      catchDetail(id,Number(button.dataset.index));
+      dialog.querySelector('.catch-detail-scroll').scrollTop=scroll;
+      dialog.querySelector('[data-action="detail-photo"][aria-pressed="true"]')?.focus({preventScroll:true});
+      break;
+    }
+    case 'detail-language': {
+      const full=dialog.querySelector('.catch-detail-full:not([hidden])');
+      const scroll=full?Number(full.dataset.returnScroll):dialog.querySelector('.catch-detail-scroll').scrollTop;
+      const fullScroll=full?.scrollTop??0;
+      state.language=state.language==='zh'?'en':'zh';
+      const url=new URL(location.href);
+      url.searchParams.set('lang',state.language);
+      history.replaceState(null,'',url);
+      const openedFromCatch=dialogFocus?.dataset.action==='catch-detail';
+      render();
+      if(openedFromCatch)dialogFocus=document.querySelector(`[data-action="catch-detail"][data-id="${CSS.escape(id)}"]`);
+      catchDetail(id,Number(button.dataset.index));
+      dialog.querySelector('.catch-detail-scroll').scrollTop=scroll;
+      if(full){
+        showFullCatchPhoto(dialog,scroll);
+        dialog.querySelector('.catch-detail-full').scrollTop=fullScroll;
+      }
+      dialog.querySelector('[data-action="detail-language"]').focus({preventScroll:true});
+      break;
+    }
+    case 'close':if(positionPicker)returnToCatchForm();else dialog.close();break;
+    case 'pick-catch-position':openPositionPicker();break;
+    case 'remove-catch-position':
+      catchPositionDraft=null;
+      document.getElementById('catch-position').innerHTML=catchPositionField();
+      dialog.querySelector('[data-action="pick-catch-position"]').focus();
+      break;
+    case 'show-catch-on-map':showCatchOnMap(id);break;
+    case 'position-water':
+      if(positionPicker.water!==Number(id))positionPicker.point=null;
+      positionPicker.water=Number(id);
+      renderPositionWaters();
+      updatePositionMap();
+      document.querySelector(`[data-action="position-water"][data-id="${id}"]`)?.focus({preventScroll:true});
+      break;
+    case 'position-drop': {
+      if(event.detail===0){
+        if(!positionPicker.point)setPositionPoint(50,50);
+        break;
+      }
+      const box=button.getBoundingClientRect();
+      setPositionPoint((event.clientX-box.left)/box.width*100,(event.clientY-box.top)/box.height*100);
+      break;
+    }
+    case 'position-example':setPositionPoint(43,62);break;
+    case 'position-confirm':confirmPositionPicker();break;
+    case 'position-cancel':returnToCatchForm();break;
     case 'delete-catch':confirmDelete(id);break;
     case 'confirm-delete':catches=catches.filter(record=>record.id!==id);dialog.close();render();releaseUnusedPhotos();toast(t('deleted'));break;
     case 'water-prev':case 'water-next':document.getElementById('water-strip').scrollBy({left:(action==='water-next'?1:-1)*(document.querySelector('.water-card').getBoundingClientRect().width+20),behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});break;
@@ -415,9 +727,11 @@ function handleSubmit(event){
   if(form.id==='chat-form'){sendMessage(data.message);return;}
   if(form.id==='catch-form'){
     const original=catches.find(record=>record.id===form.dataset.id);
-    const record={...data,id:original?.id||`local-${Date.now()}`,water:data.water===''?'':Number(data.water),photos:[...photoDraft],x:original?.x||43+Math.random()*20,y:original?.y||35+Math.random()*30};
+    const record={...data,...catchPositionDraft,id:original?.id||`local-${Date.now()}`,
+      water:catchPositionDraft?.water??'',photos:[...photoDraft]};
     if(original)catches=catches.map(item=>item.id===original.id?record:item);else catches.unshift(record);
-    state.pin=record.id;document.getElementById('editor').close();render();toast(t('saved'));catchDetail(record.id);
+    if(catchPositionDraft)state.pin=record.id;
+    document.getElementById('editor').close();render();toast(t('saved'));catchDetail(record.id);
   }else{
     const gear={...data,id:form.dataset.id||`local-${Date.now()}`};
     if(form.dataset.id)gears=gears.map(item=>item.id===gear.id?gear:item);else gears.push(gear);
@@ -444,36 +758,36 @@ Object.assign(words.zh,{
  greeting:'每一趟，都值得留下。',greetingSub:'看看今天的條件，挑一片熟悉的水，帶回新的故事。',
  adviceLabel:'今日靈感 · AI 示意',adviceTitle:'沿著岸邊，<br>找回自己的節奏。',
  adviceText:'從草邊與倒木開始，用熟悉的軟蟲釣組慢慢搜索。今天的微風，適合把時間留給水邊。',
- discuss:'一起規劃',watersTitle:'總有一片水，想再回去。',allWaters:'我的水域圖',recent:'把這一刻，留給下一次。',allLogs:'所有紀錄',
+ discuss:'一起規劃',watersTitle:'總有一片水，想再回去。',allWaters:'釣魚地圖',recent:'把這一刻，留給下一次。',allLogs:'所有紀錄',
  forecast:'示意預報',weatherSource:'固定示意預報',footerNote:'互動草稿 · 照片為授權攝影示意，非實際釣點或個人魚獲；資料僅保留於本分頁。',
  useGear:'帶入策略討論',formSubtitle:'示意操作 · 資料僅保留於本分頁',save:'儲存紀錄',
  photosHint:'選填，最多 2 張 JPEG／PNG，每張 10 MB 以內。',
 });
 Object.assign(words.en,{
- home:'Overview',map:'My waters',logs:'Catch journal',gear:'My gear',ai:'AI strategy',
+ home:'Overview',map:'Fishing map',logs:'Catch journal',gear:'My gear',ai:'AI strategy',
  greeting:'Every trip. A story to keep.',greetingSub:'Check the conditions. Find your water. Come back with a new story.',
  adviceLabel:'DAILY INSPIRATION · AI PREVIEW',adviceTitle:'Find your water.<br>Set your own pace.',
  adviceText:'Start at the weed edges and fallen timber. Take a familiar soft-plastic rig and let a light breeze set the pace.',
- discuss:'Plan this trip',watersTitle:'Some waters call you back.',allWaters:'My water map',recent:'Small moments. Lasting memories.',allLogs:'All catches',
+ discuss:'Plan this trip',watersTitle:'Some waters call you back.',allWaters:'Fishing map',recent:'Small moments. Lasting memories.',allLogs:'All catches',
  forecast:'Sample forecast',weatherSource:'Sample forecast',footerNote:'Interactive concept · Licensed photographs illustrate the design, not actual spots or personal catches. Data stays in this tab.',
  formSubtitle:'Demo · data stays in this tab',save:'Save catch',photosHint:'Optional. Up to 2 JPEG or PNG images, 10 MB each.',
 });
 // 文案原則：Avoid unnecessary secondary labels and description. Let the layout do the explaining.
 Object.assign(words.zh, {
- record:'新增魚獲', watersTitle:'我的水域', recent:'最近魚獲', logsTitle:'魚獲紀錄', mapTitle:'私人水域', gearTitle:'裝備組合', aiTitle:'AI 策略',
+ record:'新增魚獲', watersTitle:'我的水域', recent:'最近魚獲', logsTitle:'魚獲紀錄', mapTitle:'釣魚地圖', gearTitle:'裝備組合', aiTitle:'AI 策略',
  adviceLabel:'AI 當日建議 · 示意', adviceTitle:'沿草邊慢速搜索',
  adviceText:'先找倒木與遮蔭，用熟悉的軟蟲釣組，放慢收線。',
  footerNote:'互動草稿 · 攝影素材僅作示意 · 重新整理後重設',
  formSubtitle:'示意操作 · 資料保留於本分頁',
 });
 Object.assign(words.en, {
- watersTitle:'My waters', recent:'Recent catches', logsTitle:'Catch journal', mapTitle:'My waters', gearTitle:'My gear', aiTitle:'AI strategy',
+ watersTitle:'My waters', recent:'Recent catches', logsTitle:'Catch journal', mapTitle:'Fishing map', gearTitle:'My gear', aiTitle:'AI strategy',
  adviceLabel:'DAILY AI BRIEF · PREVIEW', adviceTitle:'Work the edges. Slow your retrieve.',
  adviceText:'Look for fallen timber and shade. Use a familiar soft plastic and slow your retrieve.',
  footerNote:'Interactive concept · Illustrative photography · Resets on reload',
 });
 // 首頁魚獲以橫式照片與文字組合，保留瀏覽紀錄的重點。
-function journalCard(record){return `<button class="journal-card" data-action="catch-detail" data-id="${record.id}"><div class="journal-photo">${catchImage(record)}</div><div class="journal-copy"><time datetime="${record.date}">${record.date.slice(5).replace('-','.')}<span> / ${record.time}</span></time><h3>${nameOf(species,record.species)}</h3><p>${waterName(record.water)}</p><div class="journal-bottom"><span>${nameOf(methods,record.method)}</span><strong>${escapeHtml(record.size)||'—'} <small>cm</small></strong></div></div></button>`;}
+function journalCard(record){return `<button class="journal-card" data-action="catch-detail" data-id="${record.id}"><div class="journal-photo">${catchImage(record)}</div><div class="journal-copy"><time datetime="${record.date}">${record.date.slice(5).replace('-','.')}<span> / ${record.time}</span></time><h3>${nameOf(species,record.species)}</h3><p>${waterLabel(record.water)}</p><div class="journal-bottom"><span>${nameOf(methods,record.method)}</span><strong>${escapeHtml(record.size)||'—'} <small>cm</small></strong></div></div></button>`;}
 // 只在內容超出容器時顯示輪播箭頭，並同步兩端的停用狀態。
 function updateWaterControls(){const strip=document.getElementById('water-strip');const controls=document.querySelector('.arrow-controls');if(!strip||!controls){if(controls)controls.hidden=true;return;}controls.hidden=strip.scrollWidth<=strip.clientWidth+3;controls.children[0].disabled=strip.scrollLeft<3;controls.children[1].disabled=strip.scrollLeft+strip.clientWidth>=strip.scrollWidth-3;}
 document.addEventListener('scroll',e=>{if(e.target.id==='water-strip')updateWaterControls();},true);
@@ -481,14 +795,66 @@ window.addEventListener('resize',updateWaterControls);
 
 document.addEventListener('click',handleAction);
 document.addEventListener('submit',handleSubmit);
-document.addEventListener('input',event=>{if(event.target.id==='catch-search'){state.query=event.target.value;document.getElementById('catch-results').innerHTML=catchResults();}});
+document.addEventListener('input',event=>{
+  if(event.target.id==='catch-search'){state.query=event.target.value;document.getElementById('catch-results').innerHTML=catchResults();}
+  if(event.target.id==='position-search')renderPositionWaters();
+});
 document.addEventListener('change',event=>{
   if(event.target.id==='empty-toggle'){state.empty=event.target.checked;state.messages=[];state.query='';state.logFilter='all';render();}
   if(event.target.dataset.context)state.context[event.target.dataset.context]=event.target.checked;
   if(event.target.id==='photo-input')previewPhotos(event.target);
   if(event.target.id==='weather-date')state.date=event.target.value;
 });
+// 照片載入狀態保留直框尺寸，失敗時提供重試。
+function updateDetailPhotoStatus(event) {
+  const image=event.target;
+  if(!image.classList?.contains('catch-detail-image'))return;
+  const ready=event.type==='load';
+  image.closest('.catch-detail-frame').dataset.photoStatus=ready?'ready':'error';
+  image.closest('button').setAttribute('aria-disabled',String(!ready));
+}
+const editor=document.getElementById('editor');
+editor.addEventListener('load',updateDetailPhotoStatus,true);
+editor.addEventListener('error',updateDetailPhotoStatus,true);
+editor.addEventListener('keydown',event=>{
+  if(!event.target.matches('[data-action="position-drop"]')||!positionPicker)return;
+  const delta={ArrowLeft:[-4,0],ArrowRight:[4,0],ArrowUp:[0,-4],ArrowDown:[0,4]}[event.key];
+  if(!delta)return;
+  event.preventDefault();
+  setPositionPoint((positionPicker.point?.x??50)+delta[0],(positionPicker.point?.y??50)+delta[1]);
+});
+editor.addEventListener('cancel',event=>{
+  if(positionPicker){
+    event.preventDefault();
+    returnToCatchForm();
+    return;
+  }
+  if(!editor.querySelector('.catch-detail-full:not([hidden])'))return;
+  event.preventDefault();
+  returnToCatchDetail(editor);
+});
 document.getElementById('editor').addEventListener('close',()=>{if(document.getElementById('editor').open)return;releaseUnusedPhotos();if(dialogFocus?.isConnected)dialogFocus.focus({preventScroll:true});else focusVisibleControl('[data-action="new-catch"]');});
 window.addEventListener('hashchange',handleNavigation);
 window.addEventListener('pagehide',()=>{for(const url of ownedUrls)URL.revokeObjectURL(url);ownedUrls.clear();clearTimeout(toastTimer);});
+Object.assign(words.zh, {
+  mapSub:'點魚獲標記，回看在那裡釣到的紀錄。',
+  mapBlank:'這個水域還沒有魚獲標記。記魚獲時選擇位置，就會在這裡顯示。',
+  catchPosition:'釣獲位置', choosePosition:'選擇釣獲位置',
+  changePosition:'更改位置', removePosition:'清除位置', positionOptional:'可先儲存魚獲，之後再補位置。',
+  viewOnMap:'在地圖查看', searchWater:'搜尋水域', searchWaterHint:'例如：青潭湖',
+  noWaterMatches:'找不到這個示意水域。', dropPin:'在地圖放標記，可用方向鍵移動',
+  positionHint:'點地圖放標記，再確認位置。', selectedPosition:'已選位置',
+  examplePosition:'使用示意定位', confirmPosition:'確認位置',
+});
+Object.assign(words.en, {
+  mapSub:'Tap a catch pin to revisit what you caught there.',
+  mapBlank:'No catch pins on this water yet. Choose a location when you log a catch to see it here.',
+  catchPosition:'Catch location', choosePosition:'Choose catch location',
+  changePosition:'Change location', removePosition:'Clear location', positionOptional:'You can save the catch and add its location later.',
+  viewOnMap:'View on map', searchWater:'Find a water', searchWaterHint:'e.g. Qingtan Lake',
+  noWaterMatches:'No matching sample waters.', dropPin:'Drop a pin on the map or move it with the arrow keys',
+  positionHint:'Tap the map to drop a pin, then confirm.', selectedPosition:'Location selected',
+  examplePosition:'Use sample location', confirmPosition:'Confirm location',
+});
+
 handleNavigation();

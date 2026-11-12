@@ -1,4 +1,5 @@
 import json
+import re
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID, uuid4
@@ -151,6 +152,21 @@ class PostgrestCatchStore:
         rows = [row for row in self.rows.values() if row["user_id"] == owner]
         if params.get("status") == "eq.ready":
             rows = [row for row in rows if row["status"] == "ready"]
+        if "or" in params:
+            choices = re.findall(r"(species_id|fishing_method)\.in\.\(([^)]*)\)", params["or"])
+            assert choices, "Unsupported search expression"
+            rows = [row for row in rows if any(
+                str(row.get(field)) in values.split(",") for field, values in choices
+            )]
+        if "and" in params:
+            for expression in params["and"][1:-1].split(","):
+                field, operator, value = expression.split(".", 2)
+                assert field == "caught_at" and operator in {"gte", "lt"}
+                boundary = datetime.fromisoformat(value)
+                rows = [row for row in rows if (
+                    datetime.fromisoformat(row[field]) >= boundary if operator == "gte"
+                    else datetime.fromisoformat(row[field]) < boundary
+                )]
         if "id" in params:
             log_id = str(UUID(params["id"][3:]))
             rows = [row for row in rows if row["id"] == log_id]
@@ -617,3 +633,57 @@ def test_missing_database_configuration_returns_safe_503(catch_client: tuple) ->
     response = client.get("/api/v1/catch-logs", headers=auth(settings))
     assert response.status_code == 503
     assert response.json() == {"detail": "Catch logs are temporarily unavailable."}
+
+
+@pytest.mark.parametrize("query", ["大嘴", "LARGEMOUTH", "黑鱸別名"])
+def test_search_filters_before_pagination_and_isolates_accounts(catch_client, query):
+    """搜尋可找到預設第一頁之外的紀錄，日期條件和 owner 同時生效。"""
+    client, settings, store = catch_client
+    store.species[SPECIES_ID]["alias_zh_tw"] = "黑鱸別名"
+    for _ in range(21):
+        client.post("/api/v1/catch-logs", headers=auth(settings), json={
+            **BASE_PAYLOAD, "species_id": UNKNOWN_SPECIES_ID,
+            "caught_at": "2026-11-10T12:00:00+08:00",
+        })
+    target = client.post("/api/v1/catch-logs", headers=auth(settings), json={
+        **BASE_PAYLOAD, "caught_at": "2026-11-04T00:00:00+08:00",
+    }).json()
+    client.post("/api/v1/catch-logs", headers=auth(settings, USER_B), json={
+        **BASE_PAYLOAD, "caught_at": "2026-11-05T12:00:00+08:00",
+    })
+    client.post("/api/v1/catch-logs", headers=auth(settings), json={
+        **BASE_PAYLOAD, "caught_at": "2026-11-11T00:00:00+08:00",
+    })
+    response = client.get("/api/v1/catch-logs", headers=auth(settings), params={
+        "q": query, "caught_from": "2026-11-04T00:00:00+08:00",
+        "caught_before": "2026-11-11T00:00:00+08:00", "limit": 20,
+    })
+    assert response.status_code == 200
+    assert [row["id"] for row in response.json()["items"]] == [target["id"]]
+    assert response.json()["has_more"] is False
+
+
+@pytest.mark.parametrize("query", [
+    {"caught_from": "2026-11-01T00:00:00"},
+    {"caught_from": "2026-11-02T00:00:00Z", "caught_before": "2026-11-01T00:00:00Z"},
+    {"q": "a" * 201},
+])
+def test_search_rejects_invalid_time_ranges(catch_client, query):
+    """日期必須有時區且起點早於終點；關鍵字長度有界。"""
+    client, settings, _ = catch_client
+    assert client.get("/api/v1/catch-logs", headers=auth(settings), params=query).status_code == 422
+
+
+@pytest.mark.parametrize("method,query", [("front_strike", "Qian-da"), ("hand_pole", "Hand-pole")])
+def test_search_matches_displayed_method_names(catch_client, method, query):
+    """英文顯示名稱與中文別名都能用於搜尋。"""
+    client, settings, _ = catch_client
+    item = client.post("/api/v1/catch-logs", headers=auth(settings), json={
+        **BASE_PAYLOAD, "fishing_method": method,
+    }).json()
+    result = client.get("/api/v1/catch-logs", headers=auth(settings), params={"q": query})
+    assert [row["id"] for row in result.json()["items"]] == [item["id"]]
+    empty = client.get(
+        "/api/v1/catch-logs", headers=auth(settings), params={"q": "x),or=(id.neq.null"}
+    )
+    assert empty.status_code == 200 and empty.json()["items"] == []

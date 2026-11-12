@@ -999,19 +999,6 @@ dialog::backdrop {
   overflow-wrap:anywhere;
 }
 
-.detail-photo {
-  height:250px;
-  overflow:hidden;
-  border-radius:14px;
-  background:var(--selection);
-  margin-bottom:20px;
-}
-
-.detail-photo img {
-  width:100%;
-  height:100%;
-}
-
 .danger,.error {
   color:var(--danger);
 }
@@ -1419,7 +1406,6 @@ dialog::backdrop { background: #01040abf; backdrop-filter: blur(4px); }
   .dialog-footer { padding: 14px 20px max(14px,env(safe-area-inset-bottom)); }
   .dialog-head h2 { font-size: 21px; }
   .form-grid { gap: 16px 12px; }
-  .detail-photo { height: 210px; }
 }
 @media (max-width: 359px) {
   .brand { font-size: 15px; gap: 6px; }
@@ -1445,3 +1431,219 @@ dialog[open] { animation: dialog-enter 170ms ease-out; }
 @media (prefers-reduced-motion:reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* 詳情使用固定直框，完整照片在同一彈窗內按原比例顯示。 */
+.catch-detail-dialog[open] {
+  display: flex;
+  flex-direction: column;
+  width: min(420px, calc(100% - 32px));
+  overflow: hidden;
+}
+
+.catch-detail-dialog > .dialog-head,
+.catch-detail-dialog > .dialog-footer {
+  flex: none;
+  position: static;
+  padding-inline: 16px;
+}
+
+.catch-detail-dialog > .dialog-head > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.catch-detail-scroll, .catch-detail-full {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  container-type: inline-size;
+}
+
+.catch-detail-dialog [hidden] { display: none; }
+
+.catch-detail-frame {
+  position: relative;
+  aspect-ratio: 3 / 4;
+  background: var(--bg);
+}
+
+.catch-detail-photo-open {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.catch-detail-photo-open:focus-visible { outline-offset: -4px; }
+
+.catch-detail-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+}
+
+.catch-detail-photo-open > span {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: #020617e8;
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.catch-detail-frame-loading, .catch-detail-frame-error {
+  position: absolute;
+  inset: 0;
+  display: none;
+  place-content: center;
+  justify-items: center;
+  gap: 12px;
+  background: var(--bg);
+  color: var(--muted);
+}
+
+.catch-detail-frame[data-photo-status="loading"] .catch-detail-frame-loading,
+.catch-detail-frame[data-photo-status="error"] .catch-detail-frame-error { display: grid; }
+
+.catch-detail-full img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.catch-detail-no-photo {
+  padding: 24px 16px;
+  text-align: center;
+  color: var(--muted);
+}
+
+.catch-detail-content {
+  display: grid;
+  gap: 12px;
+  padding: 14px 16px 20px;
+}
+
+.catch-detail-content .photo-source-note { margin: 0; }
+
+.catch-detail-photo-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.catch-detail-photo-picker [aria-pressed="true"] {
+  border-color: var(--green);
+  color: var(--mint);
+}
+
+.catch-detail-privacy { justify-self: end; }
+
+.catch-detail-bento {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.catch-detail-tile {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  padding: 13px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #ffffff06;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.catch-detail-tile-wide { grid-column: 1 / -1; }
+.catch-detail-tile h3 { font-size: 13px; color: var(--muted); }
+.catch-detail-tile dl { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 0; }
+.catch-detail-tile dt { color: var(--muted); font-size: 12px; }
+.catch-detail-tile dd { margin: 0; font-weight: 600; }
+
+@container (width < 352px) {
+  .catch-detail-bento { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 479px) {
+  .catch-detail-dialog[open] { width: 100%; }
+}
+
+/* 魚獲標記與水域名稱共用底圖。 */
+.demo-water-label {
+  position: absolute;
+  top: 44%;
+  left: 54%;
+  transform: translate(-50%, -50%);
+  padding: 4px 8px;
+  color: #dcf8fa;
+  background: #081724b0;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.map-pin { z-index: 1; }
+.map-tools, .map-caption { z-index: 2; }
+#catch-form[hidden] { display: none; }
+
+.position-picker-body {
+  display: grid;
+  gap: 12px;
+}
+
+.position-waters { display: flex; flex-wrap: wrap; gap: 6px; }
+.position-waters [aria-pressed="true"] {
+  border-color: var(--green);
+  color: var(--green-soft);
+  background: var(--selection);
+}
+
+.position-map {
+  position: relative;
+  height: clamp(200px, 34dvh, 320px);
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--map-land);
+}
+
+#position-art, .position-hit-area { position: absolute; inset: 0; width: 100%; height: 100%; }
+#position-art { pointer-events: none; }
+.position-hit-area { border: 0; background: transparent; cursor: crosshair; }
+.position-hit-area:focus-visible { outline-offset: -4px; }
+
+.position-marker {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  transform: translate(-50%, -50%);
+  color: var(--canvas);
+  background: var(--green);
+  border: 2px solid var(--canvas);
+  border-radius: 50%;
+}
+
+.position-map small {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  padding: 4px 7px;
+  border-radius: 6px;
+  color: var(--muted);
+  background: var(--surface);
+  pointer-events: none;
+}
+
+.catch-position-actions { display: grid; gap: 8px; white-space: normal; }
