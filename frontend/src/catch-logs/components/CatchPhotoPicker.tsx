@@ -1,45 +1,82 @@
-import { useId, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { usePhotoPreview } from '../hooks/usePhotoPreview.ts'
+import type { usePhotoCaptureTime } from '../hooks/usePhotoCaptureTime.ts'
 import { validatePhotoSelection } from '../lib/photoSelection.ts'
+import { CatchPhotoPreview, CatchPhotoThumbnails } from './CatchPhotoPreview.tsx'
 
-// 顯示原生或轉換後的本機預覽，失敗不阻擋原檔上傳；標明第一張是自動時間來源。
-function SelectedPhoto(props: { file: File; index: number; onRemove: () => void }) {
-  const { t } = useTranslation()
-  const { url, status } = usePhotoPreview(props.file)
-  return <li className="grid min-w-0 gap-2 rounded-lg border border-white/15 p-3">
-    <p className="text-xs text-(--fs-muted)">{t(props.index === 0 ? 'catchLogs.photos.timeSource' : 'catchLogs.photos.photoNumber', { number: props.index + 1 })}</p>
-    {url ? <img src={url} alt={t('catchLogs.photos.preview', { number: props.index + 1 })} className="h-32 w-full rounded object-contain" /> : <p role="status" className="flex h-32 items-center justify-center text-sm text-(--fs-muted)">{t(status === 'preparing' ? 'catchLogs.photos.preparingPreview' : 'catchLogs.photos.noPreview')}</p>}
-    <p className="break-all text-sm">{props.file.name}</p>
-    <button type="button" onClick={props.onRemove} className="min-h-11 rounded-lg border border-white/20 px-3 text-sm">{t('catchLogs.photos.removeSelection')}</button>
-  </li>
-}
-
-// 這是魚獲表單的子元件，不自行發送上傳請求，照片與文字一起按儲存送出。
-export function CatchPhotoPicker(props: { files: File[]; onChange: (files: File[]) => void }) {
-  const { t } = useTranslation()
-  const id = useId()
+// 選圖及移除只修改表單中的本機檔案，封面與 EXIF 來源仍依儲存順序。
+export function CatchPhotoPicker({ files, onChange, metadata, expanded, onExpand }: {
+  files: File[]
+  onChange: (files: File[]) => void
+  metadata: ReturnType<typeof usePhotoCaptureTime>
+  expanded: boolean
+  onExpand: () => void
+}) {
+  const { t, i18n } = useTranslation()
   const fileInput = useRef<HTMLInputElement>(null)
+  const add = useRef<HTMLButtonElement>(null)
+  const remove = useRef<HTMLButtonElement>(null)
+  const [index, setIndex] = useState(0)
   const [error, setError] = useState(false)
-  return <div className="catch-photo-picker grid min-w-0 gap-3 sm:col-span-2">
-    <label htmlFor={id}>{t('catchLogs.photos.label')}</label>
-    <p className="text-xs text-(--fs-muted)">{t('catchLogs.photos.hint')}</p>
-    <input ref={fileInput} id={id} type="file" tabIndex={-1} accept=".jpg,.jpeg,.png,.heic,.heif,image/jpeg,image/png,image/heic,image/heif" multiple disabled={props.files.length >= 2} className="sr-only" onChange={(event) => {
-      const next = [...props.files, ...Array.from(event.target.files ?? [])]
-      event.target.value = ''
-      if (!validatePhotoSelection(next)) { setError(true); return }
-      setError(false)
-      props.onChange(next)
-    }} />
-    {/* 使用自己的選圖入口及張數，避免 input 清空後出現誤導的「未選擇檔案」。 */}
-    <div className="flex flex-wrap items-center gap-3">
-      <button type="button" autoFocus disabled={props.files.length >= 2} onClick={() => fileInput.current?.click()}
-        className="min-h-11 rounded-lg border border-white/20 px-4 text-sm disabled:opacity-60">
-        {t(props.files.length >= 2 ? 'catchLogs.photos.selectionFull' : props.files.length ? 'catchLogs.photos.addSelection' : 'catchLogs.photos.chooseSelection')}
-      </button>
-      {props.files.length ? <p role="status" className="text-xs text-(--fs-muted)">{t('catchLogs.photos.selectedCount', { count: props.files.length })}</p> : null}
+  const first = usePhotoPreview(files[0])
+  const second = usePhotoPreview(files[1])
+  const photo = index === 0 ? first : second
+  const hasPhoto = files.length > 0
+  const addLabel = t('catchLogs.photos.addSelection')
+  const chooser = files.length < 2 && <button type="button" ref={add}
+    className={hasPhoto ? 'catch-photo-icon catch-photo-icon--add' : 'fs-button'}
+    aria-label={addLabel} onClick={() => fileInput.current?.click()}>
+    <span aria-hidden="true">+</span>{!hasPhoto && addLabel}
+  </button>
+
+  return <section aria-label={t('catchLogs.reading.photos')} className="catch-photo-gallery">
+    <input ref={fileInput} type="file" hidden multiple
+      accept=".jpg,.jpeg,.png,.heic,.heif,image/jpeg,image/png,image/heic,image/heif"
+      disabled={files.length >= 2} onChange={event => {
+        const selected = Array.from(event.target.files ?? [])
+        event.target.value = ''
+        if (!selected.length) return
+        const next = [...files, ...selected]
+        if (!validatePhotoSelection(next)) { setError(true); return }
+        setError(false)
+        setIndex(next.length - 1)
+        onChange(next)
+        requestAnimationFrame(() => remove.current?.focus({ preventScroll: true }))
+      }} />
+    <CatchPhotoPreview expanded={expanded} onExpand={onExpand} empty={!hasPhoto}
+      image={photo.url ? <img src={photo.url} alt={t('catchLogs.photos.preview', { number: index + 1 })} /> : undefined}
+      ready={Boolean(photo.url)}
+      placeholder={!hasPhoto ? chooser : !photo.url && <p role="status">
+        {t(photo.status === 'error' ? 'catchLogs.photos.noPreview' : 'catchLogs.photos.preparingPreview')}
+      </p>}
+      controls={hasPhoto && <>
+        <button ref={remove} type="button" aria-label={t('catchLogs.photos.removeSelection')}
+          className="catch-photo-icon catch-photo-icon--remove" onClick={() => {
+            const rest = files.filter((_, position) => position !== index)
+            setIndex(0)
+            setError(false)
+            onChange(rest)
+            requestAnimationFrame(() => (rest.length ? remove.current : add.current)?.focus({ preventScroll: true }))
+          }}>−</button>
+        {chooser}
+      </>}
+    />
+    <div className="catch-photo-controls" hidden={expanded}>
+      <CatchPhotoThumbnails urls={files.map((_, position) => position === 0 ? first.url : second.url)} selected={index} onSelect={setIndex} />
+      <div className="catch-photo-meta">
+        <details className="catch-photo-options">
+          <summary>{t('catchLogs.reading.photoOptions')}</summary>
+          <p>{t('catchLogs.photos.fileLimits')}</p>
+          {hasPhoto && <>
+            <p>{t('catchLogs.photos.firstSource')}</p>
+            {metadata.capturedAt && <p>{t('catchLogs.photos.capturedAt', { time: new Date(metadata.capturedAt).toLocaleString(i18n.language) })}</p>}
+            {metadata.location && <p>{t('catchLogs.photos.gpsCandidate')}</p>}
+          </>}
+        </details>
+        <span>{t('catchLogs.photos.maxTwo')}</span>
+      </div>
+      {error && <p role="alert" className="catch-detail-error">{t('catchLogs.photos.invalid')}</p>}
     </div>
-    {error ? <p role="alert" className="text-sm text-red-300">{t('catchLogs.photos.invalid')}</p> : null}
-    <ul className="grid min-w-0 gap-3 sm:grid-cols-2">{props.files.map((file, index) => <SelectedPhoto key={`${file.name}-${file.lastModified}-${index}`} file={file} index={index} onRemove={() => { props.onChange(props.files.filter((_, position) => position !== index)); setError(false) }} />)}</ul>
-  </div>
+  </section>
 }

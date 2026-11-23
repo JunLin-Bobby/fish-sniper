@@ -1,5 +1,6 @@
 import { deleteResource, getJson, patchJson, postJson, postForm, requestTimeouts } from '../../api/http.ts'
-import type { CatchLog, CatchLogInput, CatchLogPage, CatchPhoto } from './catchLogTypes.ts'
+import type { CatchLog, CatchLogInput, CatchLogPage, CatchMapPage, CatchPhoto, MapBounds } from './catchLogTypes.ts'
+import { isCatchMapPage } from '../lib/catchMapPage.ts'
 
 const path = '/api/v1/catch-logs'
 export const catchLogPageSize = 20
@@ -14,6 +15,17 @@ export function fetchCatchLogs(apiBaseUrl: string, offset: number, signal?: Abor
 // 開啟詳情時重新讀取紀錄，處理已被其他分頁修改或刪除的資料。
 export function fetchCatchLog(apiBaseUrl: string, id: string, signal?: AbortSignal): Promise<CatchLog> {
   return getJson({ apiBaseUrl, path: `${path}/${encodeURIComponent(id)}`, signal })
+}
+
+// 地圖只請求目前視野的私人標記，並確認回傳的分頁可繼續前進。
+export async function fetchCatchMapPage(apiBaseUrl: string, bounds: MapBounds, offset: number, signal: AbortSignal): Promise<CatchMapPage> {
+  const query = new URLSearchParams({
+    west: String(bounds.west), south: String(bounds.south),
+    east: String(bounds.east), north: String(bounds.north), offset: String(offset),
+  })
+  const result = await getJson<unknown>({ apiBaseUrl, path: `${path}/map-markers?${query}`, signal })
+  if (!isCatchMapPage(result, offset)) throw new SyntaxError('Invalid catch map page.')
+  return result
 }
 
 // 建立純文字紀錄；擁有者、UUID 與系統時間一律交給後端決定。

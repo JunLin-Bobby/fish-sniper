@@ -13,17 +13,29 @@ from pydantic import (
 from app.fish_species.schemas import FishSpecies
 
 PositiveMeasurement = Annotated[float, Field(gt=0, allow_inf_nan=False)]
+Latitude = Annotated[float, Field(ge=-90, le=90, allow_inf_nan=False)]
+Longitude = Annotated[float, Field(ge=-180, le=180, allow_inf_nan=False)]
 FishingMethod = Literal["lure", "front_strike", "bottom", "hand_pole", "fly_fishing", "other"]
 
 
+class CatchLocation(BaseModel):
+    """一組可儲存的經緯度，兩個欄位皆須提供。"""
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    latitude: Latitude
+    longitude: Longitude
+
+
 class CatchLogOptionalFields(BaseModel):
-    """魚獲 JSON 欄位；照片走 multipart 檔案，不接受座標或由前端指定擁有者。"""
+    """魚獲 JSON 的選填欄位，擁有者由已驗證的登入身分決定。"""
 
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
     length_cm: PositiveMeasurement | None = None
     weight_g: PositiveMeasurement | None = None
     notes: str | None = Field(default=None, max_length=2000)
+    location: CatchLocation | None = None
 
     @field_validator("notes")
     @classmethod
@@ -87,6 +99,47 @@ class CatchLogPage(BaseModel):
     """回傳有上限的紀錄列表；has_more 表示下一頁是否仍有資料。"""
 
     items: list[CatchLogRecord]
+    limit: int
+    offset: int
+    has_more: bool
+
+
+class CatchMapQuery(BaseModel):
+    """地圖視野與分頁；west 大於 east 時表示視野跨越 180° 經線。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    west: Longitude
+    south: Latitude
+    east: Longitude
+    north: Latitude
+    limit: int = Field(default=100, ge=1, le=100)
+    offset: int = Field(default=0, ge=0)
+
+    @model_validator(mode="after")
+    def validate_bounds(self) -> Self:
+        """排除顛倒的緯度邊界及沒有面積的視野。"""
+
+        if self.south >= self.north or self.west == self.east:
+            raise ValueError("Map bounds must enclose an area.")
+        if self.west == 180 and self.east == -180:
+            raise ValueError("Map bounds must enclose an area.")
+        return self
+
+
+class CatchMapMarker(BaseModel):
+    """只回傳地圖標記與摘要需要的魚獲資料。"""
+
+    id: UUID
+    location: CatchLocation
+    caught_at: AwareDatetime
+    species: FishSpecies | None
+
+
+class CatchMapPage(BaseModel):
+    """地圖標記沿用魚獲列表的分頁格式。"""
+
+    items: list[CatchMapMarker]
     limit: int
     offset: int
     has_more: bool

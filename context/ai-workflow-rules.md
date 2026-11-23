@@ -54,7 +54,7 @@ Mock 測試不能證明真實 Storage、遠端資料庫或手機已通過。
 
 - 架構、UI、程式規範變更時，同步更新負責的文件。
 - 文件分工見 [README](README.md)，寫法依 [文件寫作規範](documentation-standards.md)。
-- 本機優先使用 Docker Desktop；命令見 [根目錄 README](../README.md#docker-desktop)。
+- 本機優先使用 Docker Desktop。啟動命令見 [本機開發](local-development.md#docker-desktop)。
 - 依賴更新須同步 lockfile 與容器內的依賴 volume。
 - 資料庫驗證使用可丟棄環境；純文件修改只核對內容、引用與現況。
 

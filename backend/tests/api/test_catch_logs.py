@@ -159,14 +159,30 @@ class PostgrestCatchStore:
                 str(row.get(field)) in values.split(",") for field, values in choices
             )]
         if "and" in params:
-            for expression in params["and"][1:-1].split(","):
-                field, operator, value = expression.split(".", 2)
-                assert field == "caught_at" and operator in {"gte", "lt"}
-                boundary = datetime.fromisoformat(value)
-                rows = [row for row in rows if (
-                    datetime.fromisoformat(row[field]) >= boundary if operator == "gte"
-                    else datetime.fromisoformat(row[field]) < boundary
-                )]
+            if params.get("latitude") == params.get("longitude") == "not.is.null":
+                south, north, west, east = map(float, re.findall(
+                    r"(?:latitude|longitude)\.(?:gte|lte)\.([+\-\d.eE]+)(?=[,)])",
+                    params["and"],
+                ))
+                crosses_antimeridian = "or(" in params["and"]
+                rows = [
+                    row for row in rows
+                    if row.get("latitude") is not None and row.get("longitude") is not None
+                    and south <= row["latitude"] <= north
+                    and (
+                        (row["longitude"] >= west or row["longitude"] <= east)
+                        if crosses_antimeridian else west <= row["longitude"] <= east
+                    )
+                ]
+            else:
+                for expression in params["and"][1:-1].split(","):
+                    field, operator, value = expression.split(".", 2)
+                    assert field == "caught_at" and operator in {"gte", "lt"}
+                    boundary = datetime.fromisoformat(value)
+                    rows = [row for row in rows if (
+                        datetime.fromisoformat(row[field]) >= boundary if operator == "gte"
+                        else datetime.fromisoformat(row[field]) < boundary
+                    )]
         if "id" in params:
             log_id = str(UUID(params["id"][3:]))
             rows = [row for row in rows if row["id"] == log_id]
@@ -296,13 +312,16 @@ class PostgrestCatchStore:
                 )
                 return httpx.Response(200, json={"outcome": outcome, "log_id": receipt["log_id"]})
             now = datetime.now(UTC).isoformat()
+            values = data["p_values"].copy()
+            location = values.pop("location", None)
             self.rows[log_id] = {
                 "id": log_id,
                 "user_id": owner,
                 "status": "pending",
                 "created_at": now,
                 "updated_at": now,
-                **data["p_values"],
+                **values,
+                **(location or {"latitude": None, "longitude": None}),
             }
             self.receipts[key] = {
                 **(receipt or {}),
@@ -444,6 +463,7 @@ def test_catch_log_crud_and_optional_field_clearing(catch_client: tuple) -> None
 
     client, settings, store = catch_client
     headers = auth(settings)
+    location = {"latitude": 24.81, "longitude": 121.24}
     response = client.post(
         "/api/v1/catch-logs",
         headers=headers,
@@ -453,12 +473,16 @@ def test_catch_log_crud_and_optional_field_clearing(catch_client: tuple) -> None
             "weight_g": 900,
             "fishing_method": "fly_fishing",
             "notes": "  released  ",
+            "location": location,
         },
     )
     assert response.status_code == 201
     record = response.json()
     assert record["user_id"] == str(USER_A.id)
     assert record["species"]["name_zh_tw"] == "大嘴黑鱸" and record["notes"] == "released"
+    assert record["location"] == location
+    assert store.rows[record["id"]]["latitude"] == location["latitude"]
+    assert store.rows[record["id"]]["longitude"] == location["longitude"]
     path = f"/api/v1/catch-logs/{record['id']}"
     assert client.get(path, headers=headers).json() == record
     updated = client.patch(path, headers=headers, json={"length_cm": None, "notes": " "})
@@ -466,7 +490,13 @@ def test_catch_log_crud_and_optional_field_clearing(catch_client: tuple) -> None
     assert updated.json()["length_cm"] is None and updated.json()["notes"] is None
     assert updated.json()["fishing_method"] == "fly_fishing"
     assert updated.json()["caught_at"] == record["caught_at"]
+    assert updated.json()["location"] == location
     assert updated.json()["updated_at"] > record["updated_at"]
+    moved = {"latitude": 0, "longitude": -180}
+    assert client.patch(path, headers=headers, json={"location": moved}).json()["location"] == moved
+    assert client.patch(path, headers=headers, json={"location": None}).json()["location"] is None
+    assert store.rows[record["id"]]["latitude"] is None
+    assert store.rows[record["id"]]["longitude"] is None
     deleted = client.delete(path, headers=headers)
     assert deleted.status_code == 204 and deleted.content == b""
     assert client.get(path, headers=headers).status_code == 404
@@ -486,6 +516,100 @@ def test_users_cannot_read_edit_or_delete_other_users_catches(catch_client: tupl
     assert client.patch(path, headers=other, json={"species_id": SPECIES_ID}).status_code == 404
     assert client.delete(path, headers=other).status_code == 404
     assert store.rows[record["id"]]["species_id"] == BASE_PAYLOAD["species_id"]
+
+
+@pytest.mark.parametrize("location", [
+    {"latitude": 24},
+    {"latitude": None, "longitude": 121},
+    {"latitude": 91, "longitude": 121},
+    {"latitude": 24, "longitude": -181},
+    {"latitude": True, "longitude": 121},
+    {"latitude": "24", "longitude": 121},
+    {"latitude": 24, "longitude": 121, "name": "Lake"},
+])
+def test_catch_location_rejects_invalid_coordinates(catch_client: tuple, location: dict) -> None:
+    """不合法的座標在寫入資料庫前被拒絕。"""
+
+    client, settings, store = catch_client
+    response = client.post(
+        "/api/v1/catch-logs", headers=auth(settings), json={**BASE_PAYLOAD, "location": location}
+    )
+    assert response.status_code == 422
+    assert store.rows == {}
+
+
+@pytest.mark.parametrize("latitude", [float("nan"), float("inf"), float("-inf")])
+def test_catch_location_rejects_non_finite_numbers(catch_client: tuple, latitude: float) -> None:
+    """即使 JSON parser 讀入非有限數值，API 仍回傳可讀的驗證錯誤。"""
+
+    client, settings, store = catch_client
+    response = client.post(
+        "/api/v1/catch-logs",
+        headers={**auth(settings), "Content-Type": "application/json"},
+        content=json.dumps({**BASE_PAYLOAD, "location": {"latitude": latitude, "longitude": 121}}),
+    )
+    assert response.status_code == 422
+    assert response.json()["detail"][0]["loc"] == ["body", "location", "latitude"]
+    assert store.rows == {}
+
+
+def test_catch_map_markers_are_private_and_paginated(catch_client: tuple) -> None:
+    """視野分頁只包含自己的已發布魚獲，並省略完整詳情。"""
+
+    client, settings, store = catch_client
+    path = "/api/v1/catch-logs"
+    headers = auth(settings)
+
+    def create(latitude: float, longitude: float, *, user: UserRecord = USER_A) -> str:
+        """透過新增 API 準備標記查詢用的魚獲。"""
+
+        response = client.post(path, headers=auth(settings, user), json={
+            **BASE_PAYLOAD, "notes": "private note",
+            "location": {"latitude": latitude, "longitude": longitude},
+        })
+        assert response.status_code == 201
+        return response.json()["id"]
+
+    inside = sorted([create(24.5, 121), create(25, 122)], reverse=True)
+    create(26, 121)
+    create(24.5, 123)
+    create(24.5, 121, user=USER_B)
+    unpublished = create(24.5, 121)
+    store.rows[unpublished]["status"] = "pending"
+    create(24.5, 179)
+    create(24.5, -179)
+    no_location = client.post(path, headers=headers, json=BASE_PAYLOAD)
+    assert no_location.json()["location"] is None
+
+    params = {"west": 120, "south": 24, "east": 122, "north": 25, "limit": 1}
+    markers_path = path + "/map-markers"
+    assert client.get(markers_path, params=params).status_code == 401
+    response = client.get(markers_path, params=params, headers=headers)
+    assert response.status_code == 200, response.text
+    page = response.json()
+    assert page["has_more"] is True and page["offset"] == 0 and page["limit"] == 1
+    marker = page["items"][0]
+    assert set(marker) == {"id", "location", "caught_at", "species"}
+    assert marker["id"] == inside[0]
+    assert marker["species"]["id"] == SPECIES_ID
+    assert store.requests[-1].url.params["and"] == (
+        "(latitude.gte.24.0,latitude.lte.25.0,longitude.gte.120.0,longitude.lte.122.0)"
+    )
+    second = client.get(markers_path, params={**params, "offset": 1}, headers=headers).json()
+    assert second["has_more"] is False
+    assert [item["id"] for item in second["items"]] == [inside[1]]
+
+    wrapped = client.get(
+        markers_path, params={**params, "west": 170, "east": -170, "limit": 100}, headers=headers
+    ).json()
+    assert {item["location"]["longitude"] for item in wrapped["items"]} == {-179, 179}
+    assert store.requests[-1].url.params["and"] == (
+        "(latitude.gte.24.0,latitude.lte.25.0,or(longitude.gte.170.0,longitude.lte.-170.0))"
+    )
+
+    for invalid in ({"south": 25}, {"north": "nan"}, {"west": -181}, {"limit": 101}):
+        rejected = client.get(markers_path, params={**params, **invalid}, headers=headers)
+        assert rejected.status_code == 422, rejected.text
 
 
 def test_list_paginates_with_stable_tie_breaker_and_has_more(catch_client: tuple) -> None:

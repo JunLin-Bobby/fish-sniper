@@ -7,6 +7,10 @@
 
 `example/` 是教學參考，`example/archive/` 是歷史紀錄，兩者不是現行開發指令。
 
+## UI 指導原則
+
+- Avoid unnecessary secondary labels and descriptions. Let the layout do the explaining.
+
 ## 更新文件
 
 - 改寫與新增文件遵守 [文件寫作規範](documentation-standards.md)。

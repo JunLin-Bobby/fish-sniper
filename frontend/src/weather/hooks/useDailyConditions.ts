@@ -21,7 +21,10 @@ export function useDailyConditions(
 
   // 地點、日期或重試次數改變時重新查詢，並中止已過期的請求。
   useEffect(() => {
-    if (!location) return
+    if (!location) {
+      setWeather({ status: 'idle', data: null })
+      return
+    }
     const controller = new AbortController()
     setWeather({ status: 'loading', data: null })
 

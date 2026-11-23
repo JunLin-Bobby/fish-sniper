@@ -54,19 +54,24 @@ def test_photo_submission_publishes_all_and_is_idempotent(catch_client):
     client, settings, store = catch_client
     submission_id = uuid4()
     photos = [image_bytes(metadata=True), image_bytes("PNG")]
-    response = submit(client, settings, photos=photos, submission_id=submission_id)
+    location = {"latitude": 24.81, "longitude": 121.24}
+    payload = {**BASE_PAYLOAD, "location": location}
+    response = submit(client, settings, photos=photos, submission_id=submission_id, payload=payload)
     assert response.status_code == 201, response.text
     record = response.json()
+    assert record["location"] == location
     assert store.rows[record["id"]]["status"] == "ready"
     assert len(store.objects) == 2 and all(p["status"] == "ready" for p in store.photos.values())
-    assert submit(client, settings, photos=photos, submission_id=submission_id).json() == record
+    assert submit(
+        client, settings, photos=photos, submission_id=submission_id, payload=payload
+    ).json() == record
     assert store.upload_count == 2 and len(store.rows) == 1
     changed = submit(
         client,
         settings,
         photos=photos,
         submission_id=submission_id,
-        payload={**BASE_PAYLOAD, "notes": "different"},
+        payload={**payload, "location": {**location, "latitude": 25}},
     )
     assert changed.status_code == 409
     path = f"/api/v1/catch-logs/{record['id']}/photos"

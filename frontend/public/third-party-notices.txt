@@ -25,9 +25,6 @@ a separate, on-demand worker asset. Its application-side integration source is
 frontend/src/catch-logs/workers/heicPreview.worker.ts and lib/photoPreview.ts.
 Refer to the upstream source for bundled codec notices and corresponding source.
 
-v2.2 illustrative water photography (Unsplash License):
-Justine Milton — https://unsplash.com/photos/xr5whzQaers
-Linda Christiansen — https://unsplash.com/photos/cOoYc5xGRnU
-Anastasiia Popova — https://unsplash.com/photos/0QWJJsOqPtM
-These are illustrative photos, not the user's fishing locations or catches.
-License: https://unsplash.com/license
+Mapbox GL JS 3.35.0 — Mapbox, Inc.
+License and bundled notices: /licenses/Mapbox-GL-JS-LICENSE.txt
+Terms: https://www.mapbox.com/legal/tos/

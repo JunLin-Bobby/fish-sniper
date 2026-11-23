@@ -1,14 +1,17 @@
-import { useId, useRef, useState, type FormEvent } from 'react'
+import { useLayoutEffect, useId, useRef, useState, type FormEvent } from 'react'
+import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { FishSpeciesPicker } from '../../fish-species/components/FishSpeciesPicker.tsx'
-import { fishingMethods, type CatchLog, type CatchLogInput, type FishingMethod } from '../api/catchLogTypes.ts'
+import { fishingMethods, type CatchLocation, type CatchLog, type CatchLogInput, type FishingMethod } from '../api/catchLogTypes.ts'
 import { toLocalDateTimeInput } from '../lib/catchLogPresentation.ts'
 import { usePhotoCaptureTime } from '../hooks/usePhotoCaptureTime.ts'
+import { CatchPhotoGallery } from './CatchPhotoGallery.tsx'
 import { CatchPhotoPicker } from './CatchPhotoPicker.tsx'
+import { CatchLocationPicker } from './CatchLocationPicker.tsx'
 
-const inputClass = 'min-h-11 w-full rounded-lg border border-white/20 bg-[#07101f] px-3 py-2 text-base text-(--fs-ink) focus-visible:outline focus-visible:outline-2 focus-visible:outline-(--fs-green)'
+const inputClass = 'catch-input'
 
-// 新增表單一次提交文字與照片；既有紀錄保留文字編輯，不要求手動輸入座標。
+// 保留表單與照片狀態，位置可選填並隨魚獲一起提交。
 export function CatchLogForm(props: {
   apiBaseUrl: string
   onUnauthorized: () => void
@@ -17,14 +20,19 @@ export function CatchLogForm(props: {
   error: string | null
   onSubmit: (input: CatchLogInput, files: File[]) => Promise<void>
   onCancel: () => void
+  footer: HTMLElement | null
+  photoExpanded: boolean
+  onExpandPhoto: () => void
+  onDeletePhoto: (id: string) => Promise<boolean>
+  pickingLocation: boolean
+  onPickingLocationChange: (open: boolean) => void
 }) {
   const { t } = useTranslation()
   const id = useId()
   const errorRef = useRef<HTMLParagraphElement>(null)
   const [speciesId, setSpeciesId] = useState<string | null>(props.record?.species_id ?? null)
   const [initialTime] = useState(() => toLocalDateTimeInput(props.record?.caught_at ?? new Date()))
-  const [manualTime, setManualTime] = useState<{ date: string; time: string } | null>(props.record
-    ? { date: initialTime.slice(0, 10), time: initialTime.slice(11) } : null)
+  const [manualTime, setManualTime] = useState<{ date: string; time: string } | null>(null)
   const [length, setLength] = useState(props.record?.length_cm?.toString() ?? '')
   const [weight, setWeight] = useState(props.record?.weight_g?.toString() ?? '')
   const [method, setMethod] = useState<FishingMethod | ''>(props.record?.fishing_method ?? '')
@@ -32,6 +40,11 @@ export function CatchLogForm(props: {
   const [validationError, setValidationError] = useState(false)
   const [invalidSize, setInvalidSize] = useState<'length' | 'weight' | null>(null)
   const [files, setFiles] = useState<File[]>([])
+  const [locationDraft, setLocationDraft] = useState<CatchLocation | null | undefined>()
+  const location = locationDraft === undefined ? props.record?.location ?? null : locationDraft
+  const chooseLocation = useRef<HTMLButtonElement>(null)
+  const mapView = useRef<HTMLDivElement>(null)
+  const returnScroll = useRef<{ body: HTMLElement; top: number } | null>(null)
   const photoTime = usePhotoCaptureTime(files[0])
   const automaticTime = photoTime.capturedAt ? toLocalDateTimeInput(photoTime.capturedAt) : initialTime
   const caughtDate = manualTime?.date ?? automaticTime.slice(0, 10)
@@ -39,12 +52,34 @@ export function CatchLogForm(props: {
   const readingPhotoTime = !manualTime && photoTime.status === 'reading'
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
 
+  // 選點使用同一彈窗，返回時恢復正文位置與觸發按鈕。
+  useLayoutEffect(() => {
+    const previous = returnScroll.current
+    if (!previous) return
+    if (props.pickingLocation) {
+      previous.body.scrollTop = 0
+      mapView.current?.focus({ preventScroll: true })
+    } else {
+      previous.body.scrollTop = previous.top
+      returnScroll.current = null
+      chooseLocation.current?.focus({ preventScroll: true })
+    }
+  }, [props.pickingLocation])
+
+  // 記錄開圖前的捲動位置，切換畫面時不重建表單。
+  function openLocation() {
+    const body = chooseLocation.current?.closest<HTMLElement>('.dialog-content')
+    if (body) returnScroll.current = { body, top: body.scrollTop }
+    props.onPickingLocationChange(true)
+  }
+
   // 驗證必要與數值欄位，將裝置本地時間轉成明確時間點後交給 API。
   async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault()
-    if (props.busy || readingPhotoTime) return
-    // 自動帶入時保留照片的時間點，避免夏令時間重複小時經本地字串轉換後失真。
-    const caught = new Date(!manualTime && photoTime.capturedAt ? photoTime.capturedAt : `${caughtDate}T${caughtTime}`)
+    if (props.busy || readingPhotoTime || props.pickingLocation || props.photoExpanded) return
+    // 保留原有或照片的時間點，避免夏令時間重複小時經本地字串轉換後失真。
+    const savedOrPhotoTime = manualTime ? null : props.record?.caught_at ?? photoTime.capturedAt
+    const caught = new Date(savedOrPhotoTime ?? `${caughtDate}T${caughtTime}`)
     const lengthValue = length === '' ? null : Number(length)
     const weightValue = weight === '' ? null : Number(weight)
     const invalid = lengthValue !== null && (!Number.isFinite(lengthValue) || lengthValue <= 0) ? 'length'
@@ -55,8 +90,7 @@ export function CatchLogForm(props: {
       return
     }
     if (!speciesId || !method || !fishingMethods.includes(method) ||
-      !caughtDate || !caughtTime || Number.isNaN(caught.getTime()) ||
-      [lengthValue, weightValue].some((value) => value !== null && (!Number.isFinite(value) || value <= 0))) {
+      !caughtDate || !caughtTime || Number.isNaN(caught.getTime())) {
       setValidationError(true)
       requestAnimationFrame(() => errorRef.current?.focus())
       return
@@ -66,56 +100,108 @@ export function CatchLogForm(props: {
       species_id: speciesId, caught_at: caught.toISOString(),
       length_cm: lengthValue, weight_g: weightValue,
       fishing_method: method, notes: notes.trim() || null,
+      ...(locationDraft !== undefined ? { location: locationDraft } : {}),
     }, files)
   }
 
-  return (
-    <form onSubmit={(event) => void submit(event)} className="grid gap-4 rounded-xl border border-white/15 bg-black/15 p-3 sm:p-4" aria-label={t(props.record ? 'catchLogs.edit' : 'catchLogs.add')}>
-      <h3 className="font-semibold">{t(props.record ? 'catchLogs.edit' : 'catchLogs.add')}</h3>
-      <p className="text-sm text-(--fs-muted)">{t('catchLogs.formHint')}</p>
-      <fieldset disabled={props.busy} className="catch-form-fields grid min-w-0 gap-4 disabled:opacity-70">
-        {!props.record ? <CatchPhotoPicker files={files} onChange={setFiles} /> : null}
-        <FishSpeciesPicker apiBaseUrl={props.apiBaseUrl} onUnauthorized={props.onUnauthorized}
-          value={speciesId} originalSpecies={props.record?.species} disabled={props.busy} autoFocus={Boolean(props.record)} onChange={setSpeciesId} />
-        <div className="grid min-w-0 gap-2 text-sm">
-          <label htmlFor={`${id}-method`}>{t('catchLogs.method')}</label>
-          <select id={`${id}-method`} required value={method} onChange={(event) => setMethod(event.target.value as FishingMethod | '')} className={inputClass}>
-            <option value="" disabled>{t('catchLogs.selectMethod')}</option>
-            {fishingMethods.map((value) => <option key={value} value={value}>{t(`catchLogs.methods.${value}`)}</option>)}
-          </select>
-        </div>
-        <div className="grid min-w-0 gap-2 text-sm">
-          <label htmlFor={`${id}-length`}>{t('catchLogs.length')}</label>
-          <input id={`${id}-length`} aria-invalid={invalidSize === 'length' || undefined} aria-describedby={invalidSize === 'length' ? `${id}-length-error` : undefined} type="number" inputMode="decimal" min="0" step="any" value={length} onChange={(event) => { setLength(event.target.value); setInvalidSize(null) } } className={inputClass} />
-          {invalidSize === 'length' && <p id={`${id}-length-error`} role="alert" className="text-xs text-red-300">{t('catchLogs.invalidInput')}</p>}
-        </div>
-        <div className="grid min-w-0 gap-2 text-sm">
-          <label htmlFor={`${id}-weight`}>{t('catchLogs.weight')}</label>
-          <input id={`${id}-weight`} aria-invalid={invalidSize === 'weight' || undefined} aria-describedby={invalidSize === 'weight' ? `${id}-weight-error` : undefined} type="number" inputMode="decimal" min="0" step="any" value={weight} onChange={(event) => { setWeight(event.target.value); setInvalidSize(null) } } className={inputClass} />
-          {invalidSize === 'weight' && <p id={`${id}-weight-error`} role="alert" className="text-xs text-red-300">{t('catchLogs.invalidInput')}</p>}
-        </div>
-        <div className="grid min-w-0 gap-2 text-sm">
-          <label htmlFor={`${id}-date`}>{t('catchLogs.caughtDate')}</label>
-          <input id={`${id}-date`} type="date" required value={caughtDate} onChange={(event) => setManualTime({ date: event.target.value, time: caughtTime })} className={`${inputClass} min-w-0`} />
-        </div>
-        <div className="grid min-w-0 gap-2 text-sm">
-          <label htmlFor={`${id}-time`}>{t('catchLogs.caughtAt')}</label>
-          <input id={`${id}-time`} type="time" required step="1" value={caughtTime} onChange={(event) => setManualTime({ date: caughtDate, time: event.target.value })} className={`${inputClass} min-w-0`} />
-        </div>
-        <p className="break-words text-xs text-(--fs-muted) sm:col-span-2">{t('catchLogs.timeZone', { timeZone })}</p>
-        {files.length > 0 ? <p role="status" className="break-words text-xs text-(--fs-muted) sm:col-span-2">{t(manualTime
-          ? 'catchLogs.photos.manualTime' : photoTime.status === 'reading' ? 'catchLogs.photos.readingTime'
-            : photoTime.status === 'ready' ? 'catchLogs.photos.timeApplied' : 'catchLogs.photos.timeUnavailable')}</p> : null}
-        <div className="grid min-w-0 gap-2 text-sm sm:col-span-2">
-          <label htmlFor={`${id}-notes`}>{t('catchLogs.notes')}</label>
-          <textarea id={`${id}-notes`} rows={3} maxLength={2000} value={notes} onChange={(event) => setNotes(event.target.value)} className={`${inputClass} resize-y`} />
+  return <>
+    <form id={id} hidden={props.pickingLocation} onSubmit={event => void submit(event)}
+      aria-label={t(props.record ? 'catchLogs.edit' : 'catchLogs.add')}>
+      <fieldset disabled={props.busy} className="catch-form-fields">
+        {props.record
+          ? <CatchPhotoGallery logId={props.record.id} apiBaseUrl={props.apiBaseUrl}
+              onUnauthorized={props.onUnauthorized} onDelete={props.onDeletePhoto}
+              busy={props.busy} expanded={props.photoExpanded} onExpand={props.onExpandPhoto} />
+          : <CatchPhotoPicker files={files} onChange={setFiles} metadata={photoTime}
+              expanded={props.photoExpanded} onExpand={props.onExpandPhoto} />}
+        <div className="catch-sections" hidden={props.photoExpanded}>
+          <section className="catch-section">
+            <h3>{t('catchLogs.reading.fishInfo')}</h3>
+            <FishSpeciesPicker apiBaseUrl={props.apiBaseUrl} onUnauthorized={props.onUnauthorized}
+              value={speciesId} originalSpecies={props.record?.species} disabled={props.busy}
+              autoFocus={false} onChange={setSpeciesId} />
+            <div className="catch-field-pair">
+              <div className="catch-field">
+                <label htmlFor={`${id}-length`}>{t('catchLogs.length')}</label>
+                <input id={`${id}-length`} aria-invalid={invalidSize === 'length' || undefined} aria-describedby={invalidSize === 'length' ? `${id}-length-error` : undefined} type="number" inputMode="decimal" min="0" step="any" value={length} onChange={(event) => { setLength(event.target.value); setInvalidSize(null) } } className={inputClass} />
+                {invalidSize === 'length' && <p id={`${id}-length-error`} role="alert" className="text-xs text-(--fs-danger)">{t('catchLogs.positiveMeasurement')}</p>}
+              </div>
+              <div className="catch-field">
+                <label htmlFor={`${id}-weight`}>{t('catchLogs.weight')}</label>
+                <input id={`${id}-weight`} aria-invalid={invalidSize === 'weight' || undefined} aria-describedby={invalidSize === 'weight' ? `${id}-weight-error` : undefined} type="number" inputMode="decimal" min="0" step="any" value={weight} onChange={(event) => { setWeight(event.target.value); setInvalidSize(null) } } className={inputClass} />
+                {invalidSize === 'weight' && <p id={`${id}-weight-error`} role="alert" className="text-xs text-(--fs-danger)">{t('catchLogs.positiveMeasurement')}</p>}
+              </div>
+            </div>
+            <div className="catch-field-pair">
+              <div className="catch-field">
+                <label htmlFor={`${id}-date`}>{t('catchLogs.caughtDate')}</label>
+                <input id={`${id}-date`} type="date" required value={caughtDate} onChange={(event) => setManualTime({ date: event.target.value, time: caughtTime })} className={inputClass} />
+              </div>
+              <div className="catch-field">
+                <label htmlFor={`${id}-time`}>{t('catchLogs.caughtAt')}</label>
+                <input id={`${id}-time`} type="time" required step="1" value={caughtTime} onChange={(event) => setManualTime({ date: caughtDate, time: event.target.value })} className={inputClass} />
+              </div>
+            </div>
+            <p className="catch-meta-text">
+              {timeZone}
+              {!manualTime && photoTime.capturedAt && <span role="status"> · {t('catchLogs.photos.timeApplied')}</span>}
+            </p>
+            <dl className="catch-value">
+              <div><dt>{t('catchLogs.reading.weather')}</dt><dd>{t('catchLogs.unspecified')}</dd></div>
+            </dl>
+            <div className="catch-field">
+              <label htmlFor={`${id}-notes`}>{t('catchLogs.notes')}</label>
+              <textarea id={`${id}-notes`} rows={3} maxLength={2000} value={notes} onChange={(event) => setNotes(event.target.value)} className={inputClass} />
+            </div>
+          </section>
+          <section className="catch-section catch-section--gear">
+            <h3>{t('catchLogs.reading.methodGear')}</h3>
+            <div className="catch-field">
+              <label htmlFor={`${id}-method`}>{t('catchLogs.method')}</label>
+              <select id={`${id}-method`} required value={method} onChange={(event) => setMethod(event.target.value as FishingMethod | '')} className={inputClass}>
+                <option value="" disabled>{t('catchLogs.selectMethod')}</option>
+                {fishingMethods.map((value) => <option key={value} value={value}>{t(`catchLogs.methods.${value}`)}</option>)}
+              </select>
+            </div>
+            <dl className="catch-value">
+              <div><dt>{t('catchLogs.reading.gear')}</dt><dd>{t('catchLogs.unspecified')}</dd></div>
+            </dl>
+          </section>
+          <section className="catch-section">
+            <h3>{t('catchLogs.reading.map')}</h3>
+            <p aria-live="polite">{t(location ? 'fishingMap.locationSet' : 'fishingMap.locationUnset')}</p>
+            <div className="catch-detail-footer-actions">
+              <button type="button" className="fs-button" ref={chooseLocation} onClick={openLocation}>
+                {t(location ? 'catchLogs.changeLocation' : 'fishingMap.choose')}
+              </button>
+              {location && <button type="button" className="fs-button" onClick={() => {
+                setLocationDraft(null)
+                chooseLocation.current?.focus({ preventScroll: true })
+              }}>{t('fishingMap.clear')}</button>}
+            </div>
+          </section>
+          {validationError && <p ref={errorRef} tabIndex={-1} role="alert" className="catch-detail-error">
+            {t('catchLogs.invalidInput')}
+          </p>}
         </div>
       </fieldset>
-      {validationError || props.error ? <p ref={errorRef} tabIndex={-1} role="alert" className="text-sm text-red-300">{validationError ? t('catchLogs.invalidInput') : props.error}</p> : null}
-      <div className="flex flex-wrap gap-2">
-        <button type="submit" disabled={props.busy || readingPhotoTime} className="min-h-11 rounded-lg bg-(--fs-green) px-4 text-sm font-bold text-[#031007] disabled:cursor-wait disabled:opacity-60">{t(props.busy ? 'catchLogs.saving' : readingPhotoTime ? 'catchLogs.photos.readingTime' : 'catchLogs.save')}</button>
-        <button type="button" disabled={props.busy} onClick={props.onCancel} className="min-h-11 rounded-lg border border-white/20 px-4 text-sm disabled:opacity-60">{t('catchLogs.cancel')}</button>
-      </div>
     </form>
-  )
+    {props.footer && createPortal(
+      <div className="catch-detail-footer">
+        {props.error && <p role="alert" className="catch-detail-error">{props.error}</p>}
+        <div className="catch-detail-footer-actions">
+          <button type="button" disabled={props.busy} onClick={props.onCancel} className="fs-button">{t('catchLogs.cancel')}</button>
+          <button type="submit" form={id} disabled={props.busy || readingPhotoTime} className="fs-button primary">
+            {t(props.busy ? 'catchLogs.saving' : readingPhotoTime ? 'catchLogs.photos.readingTime' : 'catchLogs.save')}
+          </button>
+        </div>
+      </div>, props.footer)}
+    {props.pickingLocation && <div className="catch-map-view" ref={mapView} tabIndex={-1}>
+      <CatchLocationPicker initialLocation={location}
+        photoLocation={photoTime.location} allowPhoto={locationDraft === undefined && !props.record?.location}
+        readingPhoto={photoTime.status === 'reading'} apiBaseUrl={props.apiBaseUrl} onUnauthorized={props.onUnauthorized}
+        onConfirm={value => { setLocationDraft(value); props.onPickingLocationChange(false) }}
+        onCancel={() => props.onPickingLocationChange(false)} />
+    </div>}
+  </>
 }

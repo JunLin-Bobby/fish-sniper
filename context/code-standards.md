@@ -61,7 +61,7 @@ Ruff 設定見 `backend/pyproject.toml`：行長 100、`E/F/I` 規則、目標 `
 - npm 依賴同步 `package-lock.json`；Python 依賴同步 `uv.lock`。
 - 不手改 lockfile 版本，也不盲目執行 `npm audit fix --force`。
 - 圖片函式庫變更時維護 `frontend/public/third-party-notices.txt` 與 `frontend/public/licenses/`。
-- 不修改 `node_modules` 作為修復；容器依賴同步方式見 [本機開發](../README.md#docker-desktop)。
+- 不修改 `node_modules` 作為修復。同步依賴請見 [更新容器依賴](local-development.md#更新容器依賴)。
 
 ## UI 與驗證
 

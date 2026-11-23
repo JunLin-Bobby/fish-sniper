@@ -1,18 +1,20 @@
-from typing import Any
+from typing import Any, TypeVar
 from uuid import UUID
 
 from pydantic import ValidationError
 
-from app.catch_logs.schemas import CatchLogRecord
+from app.catch_logs.schemas import CatchLogRecord, CatchMapMarker, CatchMapQuery
 from app.db.client import SupabaseRestClient
 from app.db.errors import DatabaseUnavailableError
 from app.fish_species.supabase_repository import SPECIES_COLUMNS
 
 SELECT_COLUMNS = (
     "id,user_id,species_id,caught_at,length_cm,weight_g,"
-    "fishing_method,notes,created_at,updated_at,"
+    "fishing_method,notes,latitude,longitude,created_at,updated_at,"
     f"species:fish_species({SPECIES_COLUMNS})"
 )
+MARKER_COLUMNS = f"id,latitude,longitude,caught_at,species:fish_species({SPECIES_COLUMNS})"
+CatchRow = TypeVar("CatchRow", CatchLogRecord, CatchMapMarker)
 
 
 class SupabaseCatchLogsRepository:
@@ -24,15 +26,34 @@ class SupabaseCatchLogsRepository:
         self._client = client
 
     @staticmethod
-    def _parse_rows(rows: Any) -> list[CatchLogRecord]:
-        """拒絕非列表或欄位無效的供應商回應，不能把異常誤認成空紀錄。"""
+    def _parse_rows(rows: Any, model: type[CatchRow]) -> list[CatchRow]:
+        """將資料庫經緯度組成 location，並驗證 PostgREST 回應。"""
 
-        if not isinstance(rows, list):
+        if not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows):
             raise DatabaseUnavailableError("Supabase returned invalid catch log rows.")
+        records = []
         try:
-            return [CatchLogRecord.model_validate(row) for row in rows]
+            for row in rows:
+                latitude, longitude = row.get("latitude"), row.get("longitude")
+                location = None
+                if latitude is not None or longitude is not None:
+                    location = {"latitude": latitude, "longitude": longitude}
+                records.append(model.model_validate({**row, "location": location}))
         except ValidationError as error:
             raise DatabaseUnavailableError("Supabase returned an invalid catch log.") from error
+        return records
+
+    @staticmethod
+    def _write_columns(values: dict[str, Any]) -> dict[str, Any]:
+        """將 location 轉成資料表欄位，保留省略與顯式清除的差別。"""
+
+        columns = values.copy()
+        if "location" in columns:
+            location = columns.pop("location")
+            columns.update(
+                location if location is not None else {"latitude": None, "longitude": None}
+            )
+        return columns
 
     @staticmethod
     def _owned_params(user_id: UUID, log_id: UUID) -> dict[str, str]:
@@ -53,9 +74,10 @@ class SupabaseCatchLogsRepository:
                 "POST",
                 "catch_logs",
                 params={"select": SELECT_COLUMNS},
-                json={**values, "user_id": str(user_id)},
+                json={**self._write_columns(values), "user_id": str(user_id)},
                 prefer="return=representation",
-            )
+            ),
+            CatchLogRecord,
         )
         if len(rows) != 1:
             raise DatabaseUnavailableError("Supabase catch log creation returned no single row.")
@@ -97,7 +119,40 @@ class SupabaseCatchLogsRepository:
                     "offset": str(offset),
                     **filters,
                 },
-            )
+            ),
+            CatchLogRecord,
+        )
+
+    async def list_map_markers(
+        self, user_id: UUID, query: CatchMapQuery, *, limit: int
+    ) -> list[CatchMapMarker]:
+        """只查擁有者目前視野中已發布的魚獲，支援跨越 180° 經線。"""
+
+        bounds = [
+            f"latitude.gte.{query.south}", f"latitude.lte.{query.north}",
+        ]
+        longitude = f"longitude.gte.{query.west},longitude.lte.{query.east}"
+        if query.west > query.east:
+            bounds.append(f"or({longitude})")
+        else:
+            bounds.append(longitude)
+        return self._parse_rows(
+            await self._client.request(
+                "GET",
+                "catch_logs",
+                params={
+                    "select": MARKER_COLUMNS,
+                    "user_id": f"eq.{user_id}",
+                    "status": "eq.ready",
+                    "latitude": "not.is.null",
+                    "longitude": "not.is.null",
+                    "and": f"({','.join(bounds)})",
+                    "order": "caught_at.desc,id.desc",
+                    "limit": str(limit),
+                    "offset": str(query.offset),
+                },
+            ),
+            CatchMapMarker,
         )
 
     async def get_for_user(self, user_id: UUID, log_id: UUID) -> CatchLogRecord | None:
@@ -108,7 +163,8 @@ class SupabaseCatchLogsRepository:
                 "GET",
                 "catch_logs",
                 params={**self._owned_params(user_id, log_id), "limit": "1"},
-            )
+            ),
+            CatchLogRecord,
         )
         return rows[0] if rows else None
 
@@ -122,9 +178,10 @@ class SupabaseCatchLogsRepository:
                 "PATCH",
                 "catch_logs",
                 params=self._owned_params(user_id, log_id),
-                json=values,
+                json=self._write_columns(values),
                 prefer="return=representation",
-            )
+            ),
+            CatchLogRecord,
         )
         return rows[0] if rows else None
 

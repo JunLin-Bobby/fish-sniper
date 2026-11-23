@@ -1,3 +1,5 @@
+import { WorkspaceIcon } from '../../dashboard/components/DashboardNavigation.tsx'
+import { weatherIconName } from '../lib/weatherCardPresentation.ts'
 import { useId, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { DailyWeather, WeatherHour } from '../api/weatherTypes.ts'
@@ -12,7 +14,7 @@ export function WeatherHourlyTable(props: { weather: DailyWeather }) {
   // 顯示可翻譯的逐時天氣與日夜圖示，避免未知代碼造成空白欄位。
   function weatherCell(hour: WeatherHour): ReactNode {
     const condition = weatherPresentation(hour.weather_code, hour.is_day)
-    return <span role="img" aria-label={t(condition.translationKey)} title={t(condition.translationKey)} className="text-xl">{condition.icon}</span>
+    return <span role="img" aria-label={t(condition.translationKey)} title={t(condition.translationKey)} className="inline-flex"><WorkspaceIcon name={weatherIconName(hour.weather_code, hour.is_day)} /></span>
   }
 
   // 標示風從哪個方向吹來；箭頭指向風吹去的方向，文字保留風的來向。
@@ -40,10 +42,10 @@ export function WeatherHourlyTable(props: { weather: DailyWeather }) {
   // 共用主要與進階指標的列結構，保留語意標頭及固定的左側指標欄。
   function renderRow(row: typeof rows[number]): ReactNode {
     return (
-      <tr key={row.key} className="odd:bg-white/3 even:bg-black/15">
-        <th scope="row" className="sticky left-0 z-10 w-36 border-b border-r border-white/10 bg-[#0b1727] px-3 py-3 text-left text-xs font-semibold">{row.label}</th>
+      <tr key={row.key} className="even:bg-(--fs-panel)">
+        <th scope="row" className="sticky left-0 z-10 w-28 max-w-28 border-b border-r border-(--fs-line) bg-(--fs-surface) px-2 py-2 text-left text-xs font-semibold">{row.label}</th>
         {props.weather.hours.map((hour) => (
-          <td key={hour.time} className="border-b border-white/5 px-3 py-3 tabular-nums">{row.render(hour)}</td>
+          <td key={hour.time} className="border-b border-(--fs-line) px-2 py-2 tabular-nums">{row.render(hour)}</td>
         ))}
       </tr>
     )
@@ -55,14 +57,14 @@ export function WeatherHourlyTable(props: { weather: DailyWeather }) {
         <h3 className="text-sm font-semibold">{t('liveWeather.hourlyTable')}</h3>
         <p className="text-xs text-(--fs-muted)">{t('liveWeather.tableScrollHint')}</p>
       </div>
-      <div role="region" aria-label={t('liveWeather.hourlyTable')} tabIndex={0} className="min-w-0 overflow-x-auto rounded-xl border border-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-(--fs-green)">
+      <div role="region" aria-label={t('liveWeather.hourlyTable')} tabIndex={0} className="min-w-0 overflow-x-auto rounded-xl border border-(--fs-line) focus-visible:outline focus-visible:outline-2 focus-visible:outline-(--fs-green)">
         <table className="w-max min-w-full border-separate border-spacing-0 text-center text-sm">
           <caption className="sr-only">{t('liveWeather.hourlyTable')} · {props.weather.date} · {props.weather.timezone}</caption>
           <thead>
             <tr>
-              <th scope="col" className="sticky left-0 z-20 min-w-36 border-b border-r border-white/10 bg-[#0b1727] px-3 py-3 text-left font-semibold">{t('liveWeather.metric')}</th>
+              <th scope="col" className="sticky left-0 z-20 min-w-28 max-w-28 border-b border-r border-(--fs-line) bg-(--fs-surface) px-2 py-2 text-left font-semibold">{t('liveWeather.metric')}</th>
               {props.weather.hours.map((hour) => (
-                <th key={hour.time} scope="col" className="min-w-24 border-b border-white/10 bg-[#0b1727] px-3 py-3 font-medium text-(--fs-muted)">{formatWeatherHour(hour.time, props.weather.timezone)}</th>
+                <th key={hour.time} scope="col" className="min-w-14 border-b border-(--fs-line) bg-(--fs-surface) px-2 py-2 font-medium text-(--fs-muted)">{formatWeatherHour(hour.time, props.weather.timezone)}</th>
               ))}
             </tr>
           </thead>

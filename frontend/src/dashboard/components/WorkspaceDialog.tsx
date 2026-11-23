@@ -9,13 +9,14 @@ type WorkspaceDialogProps = {
   subtitle?: string
   contentKey?: string
   footer?: ReactNode
+  footerHidden?: boolean
   locked?: boolean
   onClose: () => void
   children: ReactNode
 }
 
 // 原生 dialog 限制焦點，畫面切換與切語言共用同一個彈窗。
-export function WorkspaceDialog({ title, variant, closeLabel, subtitle, contentKey, footer, locked = false, onClose, children }: WorkspaceDialogProps) {
+export function WorkspaceDialog({ title, variant, closeLabel, subtitle, contentKey, footer, footerHidden, locked = false, onClose, children }: WorkspaceDialogProps) {
   const ref = useRef<HTMLDialogElement>(null)
   const content = useRef<HTMLDivElement>(null)
   const headingRef = useRef<HTMLHeadingElement>(null)
@@ -68,7 +69,7 @@ export function WorkspaceDialog({ title, variant, closeLabel, subtitle, contentK
         <button type="button" className="fs-button" disabled={locked} aria-label={closeLabel ?? t('catchLogs.close')} onClick={onClose}>{closeLabel ? '←' : '×'}</button>
       </header>
       <div ref={content} className="dialog-content">{children}</div>
-      {footer && <footer className="dialog-footer">{footer}</footer>}
+      {footer && <footer className="dialog-footer" hidden={footerHidden}>{footer}</footer>}
     </dialog>
   )
 }

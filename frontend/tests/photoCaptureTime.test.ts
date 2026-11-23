@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
-import { parsePhotoCaptureTime, readPhotoCaptureTime } from '../src/catch-logs/lib/photoCaptureTime.ts'
+import { parsePhotoCaptureTime, parsePhotoLocation, readPhotoCaptureTime, readPhotoMetadata } from '../src/catch-logs/lib/photoCaptureTime.ts'
 import { hasHeicSignature } from '../src/catch-logs/lib/photoPreview.ts'
 
 // 以原始 EXIF 字串及明確時區計算時間，包含跨日與夏令時間重複時段。
@@ -62,4 +62,29 @@ test('invalid files do not invent capture times', async () => {
   assert.deepEqual(await readPhotoCaptureTime(new File(['broken'], 'bad.heic', { lastModified: Date.now() })),
     { status: 'unavailable', capturedAt: null })
   assert.equal((await readPhotoCaptureTime(new File([], 'empty.jpg'))).status, 'unavailable')
+})
+
+test('original JPEG PNG and HEIC expose GPS without a capture time or offset', async () => {
+  for (const extension of ['jpg', 'png', 'heic']) {
+    const bytes = await readFile(new URL(`./fixtures/gps-no-time.${extension}`, import.meta.url))
+    const result = await readPhotoMetadata(new File([bytes], `photo.${extension}`))
+    assert.equal(result.status, 'missing')
+    assert.equal(result.capturedAt, null)
+    assert.deepEqual(result.location, { latitude: -25.05, longitude: -121.5 })
+  }
+})
+
+test('GPS accepts zero and rejects missing pairs, directions, fractions and invalid minutes', () => {
+  const tags = {
+    GPSLatitude: { value: [[0, 1], [0, 1], [0, 1]] },
+    GPSLatitudeRef: { value: ['N'] },
+    GPSLongitude: { value: [[0, 1], [0, 1], [0, 1]] },
+    GPSLongitudeRef: { value: ['E'] },
+  }
+  assert.deepEqual(parsePhotoLocation(tags), { latitude: 0, longitude: 0 })
+  assert.equal(parsePhotoLocation({ GPSLatitude: tags.GPSLatitude }), null)
+  assert.equal(parsePhotoLocation({ ...tags, GPSLatitudeRef: { value: ['E'] } }), null)
+  for (const value of [[[1, 0], [0, 1], [0, 1]], [[90, 1], [0, 1], [1, 1]], [[1, 1], [60, 1], [0, 1]]]) {
+    assert.equal(parsePhotoLocation({ ...tags, GPSLatitude: { value } }), null)
+  }
 })

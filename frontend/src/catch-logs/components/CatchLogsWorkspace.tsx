@@ -5,7 +5,7 @@ import { fishSpeciesName } from '../../fish-species/lib/presentation.ts'
 import { WorkspaceDialog } from '../../dashboard/components/WorkspaceDialog.tsx'
 import { deleteCatchLog, deleteCatchPhoto, updateCatchLog } from '../api/catchLogApi.ts'
 import type { CatchLogSubmission } from '../hooks/useCatchLogSubmission.ts'
-import type { CatchLog, CatchLogInput } from '../api/catchLogTypes.ts'
+import type { CatchLocation, CatchLog, CatchLogInput } from '../api/catchLogTypes.ts'
 import { useCatchLogDetail, useCatchLogs } from '../hooks/useCatchLogs.ts'
 import { recentCatchRange } from '../lib/catchLogFilters.ts'
 import { formatCaughtAt } from '../lib/catchLogPresentation.ts'
@@ -16,7 +16,17 @@ import { CatchThumbnail } from './CatchThumbnail.tsx'
 type View = { mode: 'closed' | 'create' | 'waiting' } | { mode: 'detail'; id: string } | { mode: 'edit'; record: CatchLog }
 
 // 工作區保持掛載，讓搜尋、分頁與全域新增流程不因切頁消失。
-export function CatchLogsWorkspace(props: { apiBaseUrl: string; onUnauthorized: () => void; submission: CatchLogSubmission; section?: string; createRequest?: number; onModalChange?: (open: boolean) => void }) {
+export function CatchLogsWorkspace(props: {
+  apiBaseUrl: string
+  onUnauthorized: () => void
+  submission: CatchLogSubmission
+  section?: string
+  createRequest?: number
+  detailRequest?: { id: string } | null
+  onModalChange?: (open: boolean) => void
+  onCatchChange?: () => void
+  onShowOnMap?: (id: string, location: CatchLocation) => void
+}) {
   const { t, i18n } = useTranslation()
   const section = props.section ?? 'logs'
   const [query, setQuery] = useState('')
@@ -29,10 +39,13 @@ export function CatchLogsWorkspace(props: { apiBaseUrl: string; onUnauthorized: 
   const viewRef = useRef(view); viewRef.current = view
   const handled = useRef(-1)
   const createHandled = useRef(0)
+  const detailHandled = useRef(props.detailRequest)
   const [revision, setRevision] = useState(0)
   const [busy, setBusy] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [photoExpanded, setPhotoExpanded] = useState(false)
+  const [formFooter, setFormFooter] = useState<HTMLDivElement | null>(null)
+  const [pickingLocation, setPickingLocation] = useState(false)
   const cancelDelete = useRef<HTMLButtonElement>(null)
   const deleteButton = useRef<HTMLButtonElement>(null)
   const lock = useRef(false)
@@ -40,6 +53,7 @@ export function CatchLogsWorkspace(props: { apiBaseUrl: string; onUnauthorized: 
   const detailId = view.mode === 'detail' ? view.id : view.mode === 'edit' ? view.record.id : null
   const { detail, retry, accept } = useCatchLogDetail(props.apiBaseUrl, detailId, props.onUnauthorized)
   const record = view.mode === 'detail' && detail.status === 'ready' && detail.data?.id === view.id ? detail.data : null
+  const recordLocation = record?.location
   const submission = props.submission
   const modal = view.mode !== 'closed'
   useEffect(() => { if (confirmDelete) cancelDelete.current?.focus() }, [confirmDelete])
@@ -55,10 +69,17 @@ export function CatchLogsWorkspace(props: { apiBaseUrl: string; onUnauthorized: 
     }
   }, [props.createRequest, submission.unresolved])
   useEffect(() => {
+    if (props.detailRequest && props.detailRequest !== detailHandled.current) {
+      detailHandled.current = props.detailRequest
+      openDetail(props.detailRequest.id)
+    }
+  }, [props.detailRequest])
+  useEffect(() => {
     if (submission.revision === handled.current) return
     handled.current = submission.revision
     if (submission.phase === 'success' && submission.logId) {
       list.refresh(); recent.refresh(); setRevision(value => value + 1)
+      props.onCatchChange?.()
       if (['create', 'waiting'].includes(viewRef.current.mode)) openDetail(submission.logId)
     } else if (submission.phase === 'failed' && ['create', 'waiting'].includes(viewRef.current.mode)) setView({ mode: 'closed' })
   }, [submission.phase, submission.revision, submission.logId, list.refresh, recent.refresh])
@@ -72,6 +93,7 @@ export function CatchLogsWorkspace(props: { apiBaseUrl: string; onUnauthorized: 
   function openDetail(id: string) {
     setConfirmDelete(false)
     setPhotoExpanded(false)
+    setPickingLocation(false)
     setError(null)
     setView({ mode: 'detail', id })
   }
@@ -107,6 +129,7 @@ export function CatchLogsWorkspace(props: { apiBaseUrl: string; onUnauthorized: 
         const updated = await updateCatchLog(props.apiBaseUrl, view.record.id, input)
         accept(updated)
         refresh()
+        props.onCatchChange?.()
         openDetail(updated.id)
       })
     } catch (failure) { report(failure) }
@@ -122,6 +145,7 @@ export function CatchLogsWorkspace(props: { apiBaseUrl: string; onUnauthorized: 
         list.forget(record.id)
         recent.forget(record.id)
         refresh()
+        props.onCatchChange?.()
         setView({ mode: 'closed' })
       })
     } catch (failure) {
@@ -138,14 +162,15 @@ export function CatchLogsWorkspace(props: { apiBaseUrl: string; onUnauthorized: 
       const updated = await updateCatchLog(props.apiBaseUrl, record.id, { caught_at: caughtAt })
       accept(updated)
       refresh()
+      props.onCatchChange?.()
     })
   }
 
   // 照片刪除成功後同步重新讀取首頁與列表的縮圖。
   function removePhoto(photoId: string) {
-    if (!record) return Promise.resolve(false)
+    if (!detailId) return Promise.resolve(false)
     return write(async () => {
-      await deleteCatchPhoto(props.apiBaseUrl, record.id, photoId)
+      await deleteCatchPhoto(props.apiBaseUrl, detailId, photoId)
       refresh()
     })
   }
@@ -162,14 +187,15 @@ export function CatchLogsWorkspace(props: { apiBaseUrl: string; onUnauthorized: 
   function card(record: CatchLog) {
     return <button className="catch-card" key={record.id} onClick={() => openDetail(record.id)}>
       <CatchThumbnail key={`${record.id}-${revision}`} apiBaseUrl={props.apiBaseUrl} id={record.id} onUnauthorized={props.onUnauthorized} />
-      <div className="catch-copy">{section === 'logs' && <small>{t('v22.private')}</small>}<h3>{fishSpeciesName(record.species, i18n.language, t('fishSpecies.unspecified'))}</h3><time dateTime={record.caught_at}>{formatCaughtAt(record.caught_at, i18n.language)}</time><div className="catch-meta"><span>{record.fishing_method ? t(`catchLogs.methods.${record.fishing_method}`) : '—'}</span><strong>{record.length_cm ?? '—'} <small>cm</small></strong></div></div>
+      <div className="catch-copy"><h3>{fishSpeciesName(record.species, i18n.language, t('fishSpecies.unspecified'))}</h3><time dateTime={record.caught_at}>{formatCaughtAt(record.caught_at, i18n.language)}</time><div className="catch-meta"><span>{record.fishing_method ? t(`catchLogs.methods.${record.fishing_method}`) : '—'}</span><strong>{record.length_cm ?? '—'} <small>cm</small></strong></div></div>
     </button>
   }
   const source = section === 'home' ? recent : list
-  const dialogTitle = t(photoExpanded ? 'catchLogs.reading.fullPhoto'
+  const dialogTitle = t(pickingLocation ? 'fishingMap.choose' : photoExpanded ? 'catchLogs.reading.fullPhoto'
       : view.mode === 'create' ? 'catchLogs.add'
       : view.mode === 'edit' ? 'catchLogs.edit'
       : view.mode === 'waiting' ? 'v22.progress' : 'catchLogs.details')
+  const showForm = view.mode === 'edit' || (view.mode === 'create' && !submission.unresolved)
   const detailFooter = view.mode === 'detail' && (
     <div className="catch-detail-footer">
       {error && <div role="alert" className="catch-detail-error">
@@ -210,8 +236,8 @@ export function CatchLogsWorkspace(props: { apiBaseUrl: string; onUnauthorized: 
     </div>
   )
   return <>
-    <section className={section === 'home' ? 'fs-panel recent-catches' : 'catch-workspace page-enter'} hidden={!['home', 'logs'].includes(section)}>
-      <div className="section-heading">{section === 'home' ? <h2>{t('v22.recent')}</h2> : <h1>{t('v22.nav.logs')}</h1>}{section === 'home' && <a href="#logs">{t('v22.allLogs')} →</a>}</div>
+    <section className={section === 'home' ? 'fs-panel recent-catches' : 'catch-workspace'} hidden={!['home', 'logs'].includes(section)}>
+      <div className="section-heading">{section === 'home' ? <h2>{t('v22.recent')}</h2> : <><h1>{t('v22.nav.logs')}</h1><small>{t('v22.private')}</small></>}{section === 'home' && <a href="#logs">{t('v22.allLogs')} →</a>}</div>
       {section === 'logs' && <div className="catch-toolbar"><div className="filter-buttons">{[false, true].map(value => <button className="fs-button" key={String(value)} aria-pressed={week === value} onClick={() => { setWeek(value); setRange(recentCatchRange()); list.setOffset(0) }}>{t(value ? 'v22.week' : 'v22.all')}</button>)}</div><input type="search" aria-label={t('v22.search')} placeholder={t('v22.search')} value={query} maxLength={200} onChange={event => setQuery(event.target.value)} /></div>}
       {source.page.status === 'loading' ? <p role="status">{t('catchLogs.loading')}</p> : source.page.status === 'error' ? <div role="alert"><p>{t('catchLogs.loadFailed')}</p><button className="fs-button" onClick={source.refresh}>{t('catchLogs.retry')}</button></div> : !source.page.data?.items.length ? <div className="workspace-empty"><p>{t(section === 'logs' && (search || week) ? 'v22.noMatches' : 'catchLogs.empty')}</p>{section === 'logs' && (query || week) ? <button className="fs-button" onClick={() => { setQuery(''); setWeek(false); list.setOffset(0) }}>{t('v22.clear')}</button> : <button className="fs-button primary" disabled={submission.unresolved} onClick={() => setView({ mode: 'create' })}>{t('catchLogs.add')}</button>}</div> : <div className={section === 'home' ? 'recent-list' : 'catch-grid'}>{(['home', 'logs'].includes(section) ? source.page.data.items : []).map(card)}</div>}
       {section === 'logs' && <div className="pagination"><button className="fs-button" disabled={list.offset === 0 || list.page.status !== 'ready'} onClick={() => list.setOffset(Math.max(0, list.offset - list.pageSize))}>{t('catchLogs.previous')}</button><span>{t('catchLogs.page', { page: Math.floor(list.offset / list.pageSize) + 1 })}</span><button className="fs-button" disabled={!list.page.data?.has_more || list.page.status !== 'ready'} onClick={() => list.setOffset(list.offset + list.pageSize)}>{t('catchLogs.next')}</button></div>}
@@ -231,15 +257,38 @@ export function CatchLogsWorkspace(props: { apiBaseUrl: string; onUnauthorized: 
     )}
     {modal && <WorkspaceDialog
       title={dialogTitle}
-      variant={view.mode === 'detail' ? 'catch-detail' : undefined}
-      closeLabel={photoExpanded ? t('catchLogs.reading.backToDetails') : undefined}
-      contentKey={view.mode === 'detail' ? view.id : view.mode === 'edit' ? 'edit' : undefined}
-      footer={record && !photoExpanded ? detailFooter : undefined}
+      variant="catch-detail"
+      closeLabel={pickingLocation ? t('fishingMap.backToForm') : photoExpanded ? t(view.mode === 'detail' ? 'catchLogs.reading.backToDetails' : 'fishingMap.backToForm') : undefined}
+      contentKey={view.mode === 'detail' ? view.id : view.mode === 'edit' ? 'edit' : 'create'}
+      footer={showForm ? <div ref={setFormFooter} /> : record ? detailFooter : undefined}
+      footerHidden={photoExpanded || pickingLocation}
       locked={busy || submission.phase === 'sending'}
-      onClose={() => { if (photoExpanded) setPhotoExpanded(false); else setView({ mode: 'closed' }) }}
+      onClose={() => {
+        if (pickingLocation) setPickingLocation(false)
+        else if (photoExpanded) setPhotoExpanded(false)
+        else setView({ mode: 'closed' })
+      }}
     >
       {(view.mode === 'create' || view.mode === 'waiting') && submission.unresolved ? <div className="workspace-empty"><p role="status">{t(submission.phase === 'sending' ? 'catchLogs.saving' : 'v22.waiting')}</p>{submission.phase !== 'sending' && <button className="fs-button" onClick={() => setView({ mode: 'closed' })}>{t('v22.hide')}</button>}</div>
-        : view.mode === 'create' || view.mode === 'edit' ? <CatchLogForm key={view.mode === 'edit' ? view.record.id : `new-${submission.revision}`} apiBaseUrl={props.apiBaseUrl} onUnauthorized={props.onUnauthorized} record={view.mode === 'edit' ? view.record : undefined} busy={busy} error={error ? t(error) : null} onSubmit={save} onCancel={() => { if (view.mode === 'edit') openDetail(view.record.id); else setView({ mode: 'closed' }) }} />
+        : view.mode === 'create' || view.mode === 'edit' ? <CatchLogForm
+          key={view.mode === 'edit' ? view.record.id : `new-${submission.revision}`}
+          apiBaseUrl={props.apiBaseUrl}
+          onUnauthorized={props.onUnauthorized}
+          record={view.mode === 'edit' ? view.record : undefined}
+          busy={busy}
+          error={error ? t(error) : null}
+          onSubmit={save}
+          footer={formFooter}
+          photoExpanded={photoExpanded}
+          onExpandPhoto={() => setPhotoExpanded(true)}
+          onDeletePhoto={removePhoto}
+          pickingLocation={pickingLocation}
+          onPickingLocationChange={setPickingLocation}
+          onCancel={() => {
+            if (view.mode === 'edit') openDetail(view.record.id)
+            else setView({ mode: 'closed' })
+          }}
+        />
         : record ? <CatchLogDetails
           key={record.id}
           record={record}
@@ -250,6 +299,10 @@ export function CatchLogsWorkspace(props: { apiBaseUrl: string; onUnauthorized: 
           busy={busy || confirmDelete}
           photoExpanded={photoExpanded}
           onExpandPhoto={() => setPhotoExpanded(true)}
+          onShowOnMap={recordLocation && props.onShowOnMap ? () => {
+            props.onShowOnMap?.(record.id, recordLocation)
+            setView({ mode: 'closed' })
+          } : undefined}
         />
         : <div role="status"><p>{t(detail.status === 'error' ? detail.missing ? 'catchLogs.notFound' : 'catchLogs.loadFailed' : 'catchLogs.loading')}</p>{detail.status === 'error' && <button className="fs-button" onClick={retry}>{t('catchLogs.retry')}</button>}</div>}
     </WorkspaceDialog>}

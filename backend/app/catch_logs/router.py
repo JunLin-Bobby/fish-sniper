@@ -10,7 +10,14 @@ from starlette.datastructures import UploadFile
 from app.auth.dependencies import CurrentUserDependency
 from app.catch_logs.dependencies import CatchLogServiceDependency
 from app.catch_logs.photo_schemas import CatchPhotoResponse, CatchSubmissionConflict
-from app.catch_logs.schemas import CatchLogCreate, CatchLogPage, CatchLogPatch, CatchLogRecord
+from app.catch_logs.schemas import (
+    CatchLogCreate,
+    CatchLogPage,
+    CatchLogPatch,
+    CatchLogRecord,
+    CatchMapPage,
+    CatchMapQuery,
+)
 from app.catch_logs.submission_schemas import SubmissionResult
 from app.core.config import Settings, get_settings
 from app.db.errors import DatabaseUnavailableError
@@ -162,6 +169,17 @@ async def list_catch_logs(
     if q.strip() or caught_from or caught_before:
         options = {"q": q.strip(), "caught_from": caught_from, "caught_before": caught_before}
     return await service.list_for_user(current_user.id, limit=limit, offset=offset, **options)
+
+
+@router.get("/map-markers", response_model=CatchMapPage)
+async def list_catch_map_markers(
+    current_user: CurrentUserDependency,
+    service: CatchLogServiceDependency,
+    query: Annotated[CatchMapQuery, Query()],
+) -> CatchMapPage:
+    """依視野分頁讀取登入者的私人魚獲標記。"""
+
+    return await service.list_map_markers(current_user.id, query)
 
 
 @router.get("/{log_id}", response_model=CatchLogRecord)

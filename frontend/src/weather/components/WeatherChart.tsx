@@ -88,7 +88,7 @@ export function WeatherChart(props: { weather: DailyWeather }) {
           valueKey="temperature_c"
           title={t('liveWeather.temperatureC')}
           ariaLabel={t('liveWeather.temperatureChart')}
-          color="#ffb454"
+          color="var(--fs-temperature)"
           emptyMessage={t('liveWeather.noHourlyData')}
         />
         <MetricChart
@@ -96,7 +96,7 @@ export function WeatherChart(props: { weather: DailyWeather }) {
           valueKey="pressure_hpa"
           title={t('liveWeather.pressureHpa')}
           ariaLabel={t('liveWeather.pressureChart')}
-          color="#38d6ff"
+          color="var(--fs-cyan)"
           emptyMessage={t('liveWeather.noHourlyData')}
         />
       </div>

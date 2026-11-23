@@ -1,4 +1,4 @@
-const ACCESS_TOKEN_STORAGE_KEY = 'fishsniper.accessToken'
+export const ACCESS_TOKEN_STORAGE_KEY = 'fishsniper.accessToken'
 
 // 從 localStorage 讀取先前登入後保存的 FishSniper access token。
 export function readAccessTokenFromStorage(): string | null {

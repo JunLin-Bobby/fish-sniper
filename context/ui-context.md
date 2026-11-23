@@ -10,7 +10,7 @@
 - Header、帳號選單與外框：`frontend/src/dashboard/components/TacticalShell.tsx`。
 - 功能元件放在各功能目錄，目前沒有共用的 `components/ui/` 元件庫。
 
-只有深色主題。字型優先使用本機 Fira Sans，未安裝時與中文回退系統字型，不請求外部字型。
+App 外框只有深色主題；釣魚地圖採 Mapbox Standard 官方 night 樣式，依[地圖規格](feature-specs/05-fishing-map.md#底圖選型與樣式)。字型優先使用本機 Fira Sans，未安裝時與中文回退系統字型，不請求外部字型。
 背景保留低強度光暈與網格，面板採深色、細邊框。
 常用圓角：外框 `rounded-2xl`、卡片與欄位 `rounded-xl`、按鈕 `rounded-lg`。
 
@@ -30,7 +30,7 @@
 | `--fs-cyan` | `#38d6ff` | 氣壓與冷色資料 |
 | `--fs-amber` | `#fbbf24` | 警告 |
 
-新增樣式優先重用 token，例如 `bg-(--fs-panel)`、`text-(--fs-muted)`。
+登入與工作區共用焦點外框。登入頁使用置中的深色卡片、綠色 FishSniper 標題和白色 Google 登入按鈕。天氣圖示沿用工作區的線條圖示。新增樣式優先重用 token，例如 `bg-(--fs-panel)`、`text-(--fs-muted)`。
 現有程式仍混用 Tailwind 色彩與固定色碼，尚未全部集中。
 錯誤使用清楚的紅色文字；刪除等操作須有文字說明，不能只靠顏色。
 
@@ -50,7 +50,7 @@
 - 天氣順序、表格與曲線規則見 [天氣規格](feature-specs/01-weather.md)。
 - 魚種選單、必填欄位與刪除確認見 [魚獲規格](feature-specs/02-catch-logs.md)。
 - 照片入口、時間帶入與提交狀態見 [照片規格](feature-specs/03-photo-submission.md)。
-- 水域、裝備與 AI 工作區可進入預覽，未提供的資料操作須停用，規則見 [版面邊界](feature-specs/04-dashboard-layout.md#其他工作區與本輪邊界)。
+- 釣魚地圖的定位入口、開圖範圍與照片候選選點見 [地圖規格](feature-specs/05-fishing-map.md)。裝備與 AI 的預覽操作依 [版面邊界](feature-specs/04-dashboard-layout.md#其他工作區與本輪邊界) 以標題與功能狀態呈現。
 
 ## 雙語
 

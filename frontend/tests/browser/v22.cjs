@@ -53,11 +53,11 @@ await page.setViewportSize({width:1440,height:1000});await page.locator('a[href=
 const dialog=page.locator('dialog[open]');
 const recentCard=page.locator('.recent-list .catch-card').first();
 await recentCard.click();
-await dialog.locator('.catch-detail-tile').getByText('Largemouth bass',{exact:true}).waitFor();
+await dialog.locator('.catch-section').getByText('Largemouth bass',{exact:true}).waitFor();
 await dialog.getByText('No photo',{exact:true}).waitFor();
 await page.keyboard.press('Escape');
 assert(await recentCard.evaluate(el=>el===document.activeElement));
-await page.locator('.create-catch:visible').click();await dialog.waitFor();await dialog.getByRole('combobox').first().fill('Largemouth');await page.getByRole('option').first().click();await dialog.locator('select').selectOption('lure');await dialog.getByRole('button',{name:'Save catch',exact:true}).click();await dialog.locator('.catch-detail-tile').getByText('Largemouth bass',{exact:true}).waitFor();assert.equal(creates,1);await page.keyboard.press('Escape');
+await page.locator('.create-catch:visible').click();await dialog.waitFor();await dialog.getByRole('combobox').first().fill('Largemouth');await page.getByRole('option').first().click();await dialog.locator('select').selectOption('lure');await dialog.getByRole('button',{name:'Save catch',exact:true}).click();await dialog.locator('.catch-section').getByText('Largemouth bass',{exact:true}).waitFor();assert.equal(creates,1);await page.keyboard.press('Escape');
 await page.setViewportSize({width:390,height:844});await page.screenshot({path:'/tmp/fish-v22-implemented-mobile.png',fullPage:true});
 await page.locator('.create-catch:visible').click();await page.screenshot({path:'/tmp/fish-v22-implemented-form.png',fullPage:true});await page.keyboard.press('Escape');
 await page.locator('.workspace-nav:visible a[href="#logs"]').click();await page.getByRole('searchbox').fill('none');await page.waitForTimeout(400);assert(await page.getByText('No matching catches').isVisible());assert(requests.some(r=>r.query.includes('q=none')));
@@ -72,7 +72,7 @@ await firstCard.click();
 await dialog.getByRole('button',{name:'Edit catch',exact:true}).click();
 await dialog.locator('textarea').fill('cancel this edit');
 await dialog.getByRole('button',{name:'Cancel',exact:true}).click();
-await dialog.locator('.catch-detail-tile').getByText('Largemouth bass',{exact:true}).waitFor();
+await dialog.locator('.catch-section').getByText('Largemouth bass',{exact:true}).waitFor();
 assert.equal(await dialog.getByText('cancel this edit',{exact:true}).count(), 0);
 await dialog.getByRole('button',{name:'Edit catch',exact:true}).click();
 await dialog.locator('textarea').fill('edited note');await dialog.getByRole('button',{name:'Save catch',exact:true}).click();
@@ -95,10 +95,46 @@ for(const width of [320,479,480,959,960]){await page.setViewportSize({width,heig
 await dialog.locator('.dialog-language').click();
 for(let i=0;i<18;i++){await page.keyboard.press('Tab');assert(await page.evaluate(()=>!!document.activeElement.closest('dialog')));}
 await page.keyboard.press('Escape');assert.equal(await dialog.count(),0);
+// Draft photos can be added, switched and removed without changing the form or writing to the API.
+await page.locator('.create-catch:visible').click();
+await dialog.locator('textarea').fill('Keep the draft');
+const fileInput = dialog.locator('input[type=file]');
+const fixture = file => require('node:path').join(__dirname, '../fixtures', file);
+await fileInput.setInputFiles(fixture('first.jpg'));
+await dialog.locator('.catch-detail-photo img').waitFor();
+const chooserEvent = page.waitForEvent('filechooser');
+await dialog.getByRole('button',{name:'Add photo',exact:true}).click();
+await (await chooserEvent).setFiles(fixture('second.heic'));
+await dialog.getByRole('button',{name:'Photo 2',pressed:true,exact:true}).waitFor();
+await dialog.locator('.catch-detail-photo img').waitFor();
+assert.equal(await dialog.getByRole('button',{name:'Add photo',exact:true}).count(),0);
+await dialog.getByRole('button',{name:'Photo 1',exact:true}).click();
+await dialog.getByRole('button',{name:'View full photo',exact:true}).click();
+await dialog.getByRole('heading',{name:'Full photo',exact:true}).waitFor();
+await page.keyboard.press('Escape');
+assert.equal(await dialog.locator('textarea').inputValue(),'Keep the draft');
+await page.setViewportSize({width:390,height:844});
+await dialog.locator('.dialog-content').evaluate(el=>el.scrollTop=0);
+await page.screenshot({path:'/tmp/fish-v22-photo-form.png'});
+await dialog.getByRole('button',{name:'Remove photo',exact:true}).click();
+await dialog.getByRole('button',{name:'Add photo',exact:true}).waitFor();
+await dialog.getByRole('button',{name:'Remove photo',exact:true}).click();
+await dialog.getByRole('button',{name:'Add photo',exact:true}).waitFor();
+assert.equal(await dialog.locator('.catch-photo-thumbnails').count(),0);
+assert.equal(await dialog.locator('textarea').inputValue(),'Keep the draft');
+await page.keyboard.press('Escape');
 // Detail charts reuse the already loaded forecast and retain date selection.
 await page.locator('.workspace-nav:visible a[href="#home"]').click();
 const weatherRequests=requests.filter(r=>r.p.includes('/weather/hourly')).length;
 await page.locator('.weather-more').click();assert.equal(await dialog.locator('thead th').count(),25);
+const weatherViewport = page.viewportSize();
+await page.setViewportSize({width:320,height:720});
+const tableRegion = dialog.locator('[role="region"][tabindex="0"]');
+assert(await tableRegion.evaluate(region => {
+  const secondHour = region.querySelector('thead th:nth-child(3)');
+  return secondHour.getBoundingClientRect().right <= region.getBoundingClientRect().right;
+}), '320px shows the metric and two full hours');
+await page.setViewportSize(weatherViewport);
 await dialog.locator('summary').last().click();await page.waitForTimeout(100);assert.equal(requests.filter(r=>r.p.includes('/weather/hourly')).length,weatherRequests);
 await page.keyboard.press('Escape');
 // POST is locked; uncertain completion can be hidden and late success must not open a modal.
@@ -109,7 +145,7 @@ await page.locator('.workspace-nav:visible a[href="#gear"]').click();assert(awai
 await page.waitForFunction(()=>document.querySelector('.submission-notice'));releaseResolve();await page.getByRole('button',{name:'View catch',exact:true}).waitFor();assert.equal(new URL(page.url()).hash,'#gear');assert.equal(await dialog.count(),0);assert.equal(creates,2);
 const viewCatch = page.getByRole('button',{name:'View catch',exact:true});
 await viewCatch.click();
-await dialog.locator('.catch-detail-tile').getByText('Largemouth bass',{exact:true}).waitFor();
+await dialog.locator('.catch-section').getByText('Largemouth bass',{exact:true}).waitFor();
 await page.keyboard.press('Escape');
 assert(await viewCatch.evaluate(el=>el===document.activeElement));
 // Legacy hashes and browser history resolve to a real workspace.
@@ -133,7 +169,7 @@ const mainPhoto = dialog.locator('.catch-detail-photo img');
 const photoLayout = () => dialog.evaluate(el => {
   const body = el.querySelector('.dialog-content');
   const {width,height} = el.querySelector('.catch-detail-photo').getBoundingClientRect();
-  const top = el.querySelector('.catch-detail-bento').getBoundingClientRect().top;
+  const top = el.querySelector('.catch-sections').getBoundingClientRect().top;
   return {width,height,top:Math.round(top-body.getBoundingClientRect().top+body.scrollTop)};
 });
 await mainPhoto.waitFor();
@@ -141,7 +177,7 @@ const horizontalLayout = await photoLayout();
 assert((await mainPhoto.getAttribute('src')).endsWith('/one'));
 await dialog.getByRole('button',{name:'Photo 2',exact:true}).focus();
 await page.keyboard.press('Enter');
-await dialog.getByText('2 of 2',{exact:true}).waitFor();
+await dialog.getByRole('button',{name:'Photo 2',exact:true,pressed:true}).waitFor();
 await page.waitForFunction(()=>document.querySelector('.catch-detail-photo img')?.naturalHeight === 720);
 assert.equal(await mainPhoto.evaluate(el=>getComputedStyle(el).objectFit), 'cover');
 assert.deepEqual(await photoLayout(),horizontalLayout);
@@ -175,7 +211,7 @@ for (const language of ['en','zh-TW']) {
       const start = [header.getBoundingClientRect().top,footer.getBoundingClientRect().bottom];
       body.scrollTop = body.scrollHeight;
       const end = [header.getBoundingClientRect().top,footer.getBoundingClientRect().bottom];
-      const grid = el.querySelector('.catch-detail-bento');
+      const grid = el.querySelector('.catch-field-pair');
       const photo = el.querySelector('.catch-detail-photo');
       return { start, end, scrolled:body.scrollTop>0, fits:el.scrollWidth<=el.clientWidth && body.scrollWidth<=body.clientWidth,
         width:el.clientWidth, columns:getComputedStyle(grid).gridTemplateColumns.split(' ').length,
@@ -191,11 +227,11 @@ for (const language of ['en','zh-TW']) {
   }
 }
 await dialog.locator('.dialog-language').click();
-await dialog.locator('.catch-detail-photo-options summary').click();
+await dialog.locator('.catch-photo-options summary').click();
 await dialog.getByRole('button',{name:'Use this photo time as catch time',exact:true}).click();
-await page.waitForFunction(value=>document.querySelector('.catch-detail-fields time')?.dateTime===value,capturedAt);
-assert.match(await dialog.locator('.catch-detail-fields time').first().textContent(), /Nov 10, 2026/);
-assert.match(await dialog.locator('.catch-detail-fields time').last().textContent(), /PST/);
+await page.waitForFunction(value=>document.querySelector('.catch-values time')?.dateTime===value,capturedAt);
+assert.match(await dialog.locator('.catch-values time').first().textContent(), /Nov 10, 2026/);
+assert.match(await dialog.locator('.catch-values time').last().textContent(), /PST/);
 assert((await mainPhoto.getAttribute('src')).endsWith('/two'));
 
 // 單張刪除保留確認目標，失敗重試後同步首張縮圖。
@@ -203,7 +239,7 @@ await dialog.getByRole('button',{name:'Photo 1',exact:true}).click();
 const deletePhoto = dialog.getByRole('button',{name:'Delete photo',exact:true});
 const confirmPhoto = dialog.getByRole('button',{name:'Confirm deletion',exact:true});
 await deletePhoto.click();
-await dialog.getByRole('button',{name:'Cancel',exact:true}).click();
+await dialog.locator('.catch-photo-confirm').getByRole('button',{name:'Cancel',exact:true}).click();
 assert.equal(photoIds.length,2);
 await deletePhoto.click();
 failPhotoDelete = true;
@@ -220,15 +256,26 @@ await dialog.waitFor({state:'hidden'});
 assert(await opener.evaluate(el=>el===document.activeElement));
 await page.waitForFunction(()=>document.querySelector('.catch-grid .catch-thumbnail img')?.src.endsWith('/two'));
 await opener.click();
-await dialog.locator('.catch-detail-photo-options summary').click();
+await dialog.getByRole('button',{name:'Edit catch',exact:true}).click();
+await dialog.getByRole('button',{name:'Delete photo',exact:true}).waitFor();
+assert.equal(await dialog.locator('input[type=file]').count(),0);
+await dialog.locator('textarea').fill('Keep unsaved edit');
+await deletePhoto.click();
+await dialog.getByText('Delete this photo now? Cancelling the edit will not restore it.',{exact:true}).waitFor();
+await dialog.locator('.catch-photo-confirm').getByRole('button',{name:'Cancel',exact:true}).click();
+assert.deepEqual(photoIds,['two']);
 await deletePhoto.click();
 await confirmPhoto.click();
 await dialog.getByText('No photo',{exact:true}).waitFor();
 assert.deepEqual(photoIds,[]);
+assert.equal(await dialog.locator('textarea').inputValue(),'Keep unsaved edit');
+await dialog.locator('.dialog-footer').getByRole('button',{name:'Cancel',exact:true}).click();
+await dialog.getByRole('heading',{name:'Catch details',exact:true}).waitFor();
+await dialog.getByText('No photo',{exact:true}).waitFor();
 await page.keyboard.press('Escape');
 Object.assign(logs[0], {species:null,species_id:null,length_cm:null,weight_g:null,fishing_method:null,notes:null});
 await opener.click();
-await dialog.locator('.catch-detail-tile').getByText('Species not recorded',{exact:true}).waitFor();
+await dialog.locator('.catch-section').getByText('Species not recorded',{exact:true}).waitFor();
 assert.equal(await dialog.getByText('Not recorded',{exact:true}).count(),7);
 await page.keyboard.press('Escape');
 photoIds=['portrait','square'];

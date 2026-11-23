@@ -1,5 +1,9 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.encoders import jsonable_encoder
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from app.api.health import router as health_router
 from app.auth.router import router as auth_router
@@ -12,11 +16,27 @@ from app.users.router import router as users_router
 from app.weather.router import router as weather_router
 
 
+async def handle_request_validation(
+    request: Request, error: RequestValidationError
+) -> JSONResponse:
+    """當錯誤輸入含非有限數值時，省略無法編碼為 JSON 的原始值。"""
+
+    try:
+        return await request_validation_exception_handler(request, error)
+    except ValueError:
+        details = [
+            {key: value for key, value in issue.items() if key != "input"}
+            for issue in error.errors()
+        ]
+        return JSONResponse(status_code=422, content={"detail": jsonable_encoder(details)})
+
+
 def create_app() -> FastAPI:
     """建立 FastAPI app，註冊登入、天氣、官方魚種與私人魚獲 routers。"""
 
     settings = get_settings()
     app = FastAPI(title=settings.app_name, lifespan=catch_cleanup_lifespan)
+    app.add_exception_handler(RequestValidationError, handle_request_validation)
     app.add_middleware(
         CatchUploadLimitMiddleware, max_bytes=2 * settings.catch_photo_max_bytes + 65_536
     )

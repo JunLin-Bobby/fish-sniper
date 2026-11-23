@@ -15,7 +15,7 @@ export function WeatherDashboard(props: {
     <section aria-label={t('liveWeather.title')} className="grid min-w-0 gap-4 rounded-[18px] border border-(--fs-line) bg-(--fs-panel) p-4 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-base font-semibold">{t('liveWeather.title')}</h2>
-        <a href="https://open-meteo.com/" target="_blank" rel="noreferrer" className="text-xs text-(--fs-muted) underline decoration-white/20 underline-offset-4">
+        <a href="https://open-meteo.com/" target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center text-xs text-(--fs-muted) underline decoration-white/20 underline-offset-4">
           {t('liveWeather.openMeteoCredit')}
         </a>
       </div>

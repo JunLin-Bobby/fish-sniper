@@ -12,6 +12,7 @@
 
 | 任務 | 文件 |
 | --- | --- |
+| 設定環境、套用 migration 或執行測試 | [local-development.md](local-development.md) |
 | 調整模組、資料流或儲存 | [architecture-context.md](architecture-context.md) |
 | 修改程式或測試 | [code-standards.md](code-standards.md) |
 | 調整共用視覺、版面或雙語 | [ui-context.md](ui-context.md) |
@@ -45,4 +46,3 @@
 - `favicon_io/`：圖示素材。
 
 範例與歷史紀錄不作為新增需求或現行指令。
-本機操作命令統一見專案根目錄的 [README.md](../README.md#docker-desktop)。

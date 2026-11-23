@@ -9,7 +9,14 @@ from starlette.datastructures import UploadFile
 
 from app.catch_logs.photo_schemas import CatchPhotoResponse, CatchSubmissionConflict
 from app.catch_logs.photo_service import CatchPhotoService
-from app.catch_logs.schemas import CatchLogCreate, CatchLogPage, CatchLogPatch, CatchLogRecord
+from app.catch_logs.schemas import (
+    CatchLogCreate,
+    CatchLogPage,
+    CatchLogPatch,
+    CatchLogRecord,
+    CatchMapPage,
+    CatchMapQuery,
+)
 from app.catch_logs.submission_schemas import SubmissionResult
 from app.catch_logs.supabase_repository import SupabaseCatchLogsRepository
 from app.db.errors import DatabaseUnavailableError
@@ -205,6 +212,17 @@ class CatchLogService:
         )
         return CatchLogPage(
             items=rows[:limit], limit=limit, offset=offset, has_more=len(rows) > limit
+        )
+
+    async def list_map_markers(self, user_id: UUID, query: CatchMapQuery) -> CatchMapPage:
+        """多取一筆判斷目前地圖視野是否有下一頁。"""
+
+        rows = await self._repository.list_map_markers(user_id, query, limit=query.limit + 1)
+        return CatchMapPage(
+            items=rows[:query.limit],
+            limit=query.limit,
+            offset=query.offset,
+            has_more=len(rows) > query.limit,
         )
 
     async def get_for_user(self, user_id: UUID, log_id: UUID) -> CatchLogRecord:

@@ -12,9 +12,18 @@
   --fs-muted: #a2b1c5;
   --fs-faint: #64748b;
   --fs-line: rgba(255, 255, 255, 0.13);
+  --fs-line-control: rgba(255, 255, 255, 0.25);
   --fs-panel: rgba(7, 13, 25, 0.78);
   --fs-green: #3dff8a;
   --fs-green-soft: #9bffd0;
+  --fs-on-green: #031007;
+  --fs-green-tint: color-mix(in srgb, var(--fs-green) 7%, transparent);
+  --fs-green-line: color-mix(in srgb, var(--fs-green) 31%, transparent);
+  --fs-danger: #fda4af;
+  --fs-dialog-backdrop: #01040abf;
+  --fs-dialog-shadow: 0 32px 90px #0009;
+  --fs-attribution-bg: #111;
+  --fs-temperature: #ffb454;
   --fs-cyan: #38d6ff;
   --fs-amber: #fbbf24;
   font-family:
@@ -53,3 +62,13 @@ body::before {
 button {
   font-family: inherit;
 }
+
+.auth-panel { width: min(100%, 26rem); }
+.auth-panel h1 { margin: 24px 0; font-size: 1.75rem; font-weight: 600; }
+.language-options { display: inline-flex; gap: 4px; }
+.language-options [aria-pressed="true"] {
+  border-color: var(--fs-green-line);
+  color: var(--fs-green-soft);
+  background: var(--fs-green-tint);
+}
+:focus-visible { outline: 3px solid var(--fs-green); outline-offset: 2px; }

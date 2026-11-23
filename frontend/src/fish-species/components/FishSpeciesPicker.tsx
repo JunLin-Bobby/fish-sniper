@@ -4,7 +4,7 @@ import type { FishSpecies } from '../api/fishSpeciesApi.ts'
 import { useFishSpecies } from '../hooks/useFishSpecies.ts'
 import { filterFishSpecies, fishSpeciesName } from '../lib/presentation.ts'
 
-const controlClass = 'min-h-11 w-full min-w-0 rounded-lg border border-white/20 bg-[#07101f] py-2 pr-22 pl-3 text-base text-(--fs-ink) focus-visible:outline focus-visible:outline-2 focus-visible:outline-(--fs-green) disabled:opacity-60'
+const controlClass = 'min-h-11 w-full min-w-0 rounded-lg border border-(--fs-line-control) bg-(--fs-bg) py-2 pr-22 pl-3 text-base text-(--fs-ink) focus-visible:outline focus-visible:outline-2 focus-visible:outline-(--fs-green) disabled:opacity-60'
 const buttonClass = 'absolute top-0 flex min-h-11 w-11 items-center justify-center rounded-lg text-(--fs-muted) hover:text-(--fs-ink) focus-visible:outline focus-visible:outline-2 focus-visible:outline-(--fs-green) disabled:opacity-40'
 
 // 同一欄位負責搜尋及選取官方魚種；搜尋文字不會成為提交值，也不會觸發遠端搜尋。
@@ -94,7 +94,7 @@ export function FishSpeciesPicker(props: {
   }
 
   return (
-    <div className="grid min-w-0 gap-2 text-sm sm:col-span-2"
+    <div className="catch-field"
       onBlur={(event) => {
         // 在欄位內點擊選項不算離開；離開時只關閉選單，不暗中接受第一筆結果。
         if (!event.currentTarget.contains(event.relatedTarget)) {
@@ -110,7 +110,7 @@ export function FishSpeciesPicker(props: {
           aria-autocomplete="list" aria-expanded={expanded} aria-controls={expanded ? `${id}-list` : undefined}
           aria-activedescendant={active ? `${id}-option-${active.id}` : undefined}
           aria-invalid={invalid || undefined} aria-busy={status === 'loading'}
-          aria-describedby={`${id}-hint${invalid ? ` ${id}-error` : ''}`}
+          aria-describedby={invalid ? `${id}-error` : undefined}
           placeholder={t('fishSpecies.search')} onChange={(event) => updateQuery(event.target.value)}
           onFocus={() => setOpen(true)} onClick={() => setOpen(true)} onKeyDown={handleKeyDown}
           onCompositionStart={() => { composing.current = true }}
@@ -129,13 +129,13 @@ export function FishSpeciesPicker(props: {
           onClick={() => { searchRef.current?.focus(); setOpen(!expanded); setActiveId(null) }}>
           <span aria-hidden="true">{expanded ? '▴' : '▾'}</span>
         </button>
-        {expanded ? <div className="absolute inset-x-0 top-full z-30 mt-1 overflow-hidden rounded-lg border border-white/20 bg-[#07101f] shadow-xl">
+        {expanded ? <div className="absolute inset-x-0 top-full z-30 mt-1 overflow-hidden rounded-lg border border-(--fs-line-control) bg-(--fs-bg) shadow-xl">
           {!matches.some((item) => !item.is_unknown) ? <p role="status" className="px-3 py-3 text-sm text-(--fs-muted)">{t('fishSpecies.noMatches')}</p> : null}
           <ul id={`${id}-list`} role="listbox" aria-labelledby={`${id}-label`}
             className="max-h-60 overflow-y-auto overscroll-contain">
             {matches.map((species) => <li key={species.id} id={`${id}-option-${species.id}`}
               role="option" tabIndex={-1} aria-selected={species.id === props.value}
-              className={`flex min-h-11 cursor-pointer items-center justify-between gap-2 px-3 py-3 wrap-anywhere ${species.id === activeId ? 'bg-[#1d2634]' : 'bg-[#07101f]'} ${species.is_unknown ? 'sticky bottom-0 z-10 border-t border-white/15' : ''}`}
+              className={`flex min-h-11 cursor-pointer items-center justify-between gap-2 px-3 py-3 wrap-anywhere ${species.id === activeId ? 'bg-(--fs-surface)' : 'bg-(--fs-bg)'} ${species.is_unknown ? 'sticky bottom-0 z-10 border-t border-(--fs-line)' : ''}`}
               onMouseDown={(event) => event.preventDefault()} onMouseEnter={() => setActiveId(species.id)}
               onClick={() => choose(species)}>
               <span>{fishSpeciesName(species, i18n.language, '')}
@@ -146,13 +146,12 @@ export function FishSpeciesPicker(props: {
           </ul>
         </div> : null}
       </div>
-      <p id={`${id}-hint`} className="text-xs text-(--fs-muted)">{t('fishSpecies.hint')}</p>
       {selected && !selected.is_active ? <p className="text-xs text-(--fs-muted)">{t('fishSpecies.inactive')}</p> : null}
-      {invalid ? <p id={`${id}-error`} role="alert" className="text-xs text-red-300">{t('fishSpecies.selectionRequired')}</p> : null}
+      {invalid ? <p id={`${id}-error`} role="alert" className="text-xs text-(--fs-danger)">{t('fishSpecies.selectionRequired')}</p> : null}
       {status === 'loading' ? <p role="status" className="text-xs text-(--fs-muted)">{t('fishSpecies.loading')}</p> : null}
       {status === 'error' ? <div className="flex flex-wrap items-center gap-2">
         <p role="status" className="text-xs text-(--fs-muted)">{t('fishSpecies.loadFailed')}</p>
-        <button type="button" disabled={props.disabled} onClick={retry} className="min-h-11 rounded-lg border border-white/20 px-3">{t('catchLogs.retry')}</button>
+        <button type="button" disabled={props.disabled} onClick={retry} className="min-h-11 rounded-lg border border-(--fs-line-control) px-3">{t('catchLogs.retry')}</button>
       </div> : null}
     </div>
   )

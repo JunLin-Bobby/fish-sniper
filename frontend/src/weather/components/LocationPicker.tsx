@@ -13,6 +13,8 @@ export function LocationPicker(props: {
   onUseCurrentLocation: () => void
   onSelectLocation: (location: SelectedLocation) => void
   onUnauthorized: () => void
+  hideCurrentLocation?: boolean
+  label?: string
 }) {
   const { t, i18n } = useTranslation()
   const request = useRef<AbortController | null>(null)
@@ -55,11 +57,11 @@ export function LocationPicker(props: {
   }
 
   return (
-    <div className="grid gap-3 rounded-[14px] border border-white/10 bg-black/20 p-3">
+    <div className="grid gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-(--fs-muted)">
-            {t('liveWeather.locationLabel')}
+          <p className="text-sm font-medium text-(--fs-muted)">
+            {props.label ?? t('liveWeather.locationLabel')}
           </p>
           <p className="mt-1 text-sm font-semibold">
             {props.location?.name || (props.location
@@ -69,15 +71,16 @@ export function LocationPicker(props: {
                 : t('liveWeather.selectLocation'))}
           </p>
         </div>
-        <button
+        {!props.hideCurrentLocation && <button
           type="button"
           onClick={props.onUseCurrentLocation}
-          className="min-h-11 cursor-pointer rounded-lg border border-white/15 px-3 text-xs font-semibold hover:border-white/30"
+          className="fs-button"
+          disabled={props.status === 'requesting'}
         >
           {t('liveWeather.useCurrentLocation')}
-        </button>
+        </button>}
       </div>
-      {props.status === 'needs_selection' || props.status === 'unsupported' ? (
+      {!props.hideCurrentLocation && (props.status === 'needs_selection' || props.status === 'unsupported') ? (
         <p className="text-xs text-(--fs-muted)">{t('liveWeather.locationUnavailable')}</p>
       ) : null}
       <form onSubmit={(event) => void handleSearch(event)} className="flex gap-2">
@@ -87,12 +90,12 @@ export function LocationPicker(props: {
           onChange={(event) => setQuery(event.target.value)}
           placeholder={t('liveWeather.searchPlaceholder')}
           aria-label={t('liveWeather.searchPlaceholder')}
-          className="min-w-0 flex-1 rounded-lg border border-white/15 bg-black/25 px-3 py-2 text-base text-white outline-none focus:border-(--fs-green) sm:text-sm"
+          className="min-w-0 flex-1 rounded-lg border border-(--fs-line-control) bg-(--fs-bg) px-3 py-2 text-base text-(--fs-ink) focus:border-(--fs-green) sm:text-sm"
         />
         <button
           type="submit"
           disabled={isSearching || query.trim().length < 2}
-          className="min-h-11 rounded-lg bg-(--fs-green) px-4 text-sm font-bold text-[#031007] disabled:opacity-50"
+          className="fs-button primary"
         >
           {isSearching ? t('liveWeather.searching') : t('liveWeather.search')}
         </button>
@@ -113,7 +116,7 @@ export function LocationPicker(props: {
                   setHasSearched(false)
                   setQuery('')
                 }}
-                className="w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-white/10"
+                className="min-h-11 w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-white/10"
               >
                 {result.name}{result.region ? ` · ${result.region}` : ''}
                 {result.country ? ` · ${result.country}` : ''}
