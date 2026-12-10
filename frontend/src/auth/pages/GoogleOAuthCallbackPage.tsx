@@ -1,3 +1,5 @@
+import { Button } from '../../components/ui/button.tsx'
+import { Card } from '../../components/ui/card.tsx'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -75,24 +77,26 @@ export function GoogleOAuthCallbackPage(props: {
 
   return (
     <main className="relative grid min-h-dvh place-items-center px-4 py-10 text-(--fs-ink)">
-      <section className="fs-panel auth-panel">
-        <div className="flex justify-end"><LanguageSwitcher /></div>
-        <h1>
-          {failure ? t('auth.signInPaused') : t('auth.authenticating')}
-        </h1>
-        <p className="mt-3 text-sm leading-relaxed text-(--fs-muted)">
-          {failure ? t(failure.key, { code: failure.code }) : t(statusKey)}
-        </p>
-        {failure ? (
-          <button
-            type="button"
-            className="fs-button primary mt-6 w-full"
-            onClick={() => navigate('/', { replace: true })}
-          >
-            {t('auth.returnToSignIn')}
-          </button>
-        ) : null}
-      </section>
+      <Card asChild className="panel-card auth-panel">
+        <section>
+          <div className="flex justify-end"><LanguageSwitcher /></div>
+          <h1>
+            {failure ? t('auth.signInPaused') : t('auth.authenticating')}
+          </h1>
+          <p className="mt-3 text-sm leading-relaxed text-(--fs-muted)">
+            {failure ? t(failure.key, { code: failure.code }) : t(statusKey)}
+          </p>
+          {failure ? (
+            <Button
+              type="button"
+              className="mt-6 w-full"
+              onClick={() => navigate('/', { replace: true })}
+            >
+              {t('auth.returnToSignIn')}
+            </Button>
+          ) : null}
+        </section>
+      </Card>
     </main>
   )
 }

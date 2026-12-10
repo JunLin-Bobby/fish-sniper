@@ -10,7 +10,7 @@
 
 最新修訂：2026-11-06 完成 [P01–P22 首頁配色比較](palette-lab/index.html)，提供桌面／手機、中英預覽與互動示意。[設計指南](design-generate-guide.md) 的每個編號已加入開啟連結；v1.3／v1.4 等既有草稿保留。
 這裡都是本機互動草稿與設計規劃，不代表正式功能進度。
-共同需求：[儀表板版面](../feature-specs/04-dashboard-layout.md)。
+共同需求：[儀表板版面](../feature-specs/06-dashboard-layout.md)。
 
 ## 版本入口
 

@@ -1,7 +1,10 @@
+import { Button } from '../../components/ui/button.tsx'
+import { Input } from '../../components/ui/input.tsx'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { HttpStatusError, NetworkRequestError, RequestTimeoutError } from '../../api/http.ts'
 import { fishSpeciesName } from '../../fish-species/lib/presentation.ts'
+import { WorkspaceIcon } from '../../dashboard/components/DashboardNavigation.tsx'
 import { WorkspaceDialog } from '../../dashboard/components/WorkspaceDialog.tsx'
 import { deleteCatchLog, deleteCatchPhoto, updateCatchLog } from '../api/catchLogApi.ts'
 import type { CatchLogSubmission } from '../hooks/useCatchLogSubmission.ts'
@@ -183,12 +186,25 @@ export function CatchLogsWorkspace(props: {
     refresh()
   }
 
-  // 相同卡片模型供首頁與完整列表使用。
+  // 相同 3:4 直式卡片模型供首頁最近魚獲與完整列表使用。
   function card(record: CatchLog) {
-    return <button className="catch-card" key={record.id} onClick={() => openDetail(record.id)}>
-      <CatchThumbnail key={`${record.id}-${revision}`} apiBaseUrl={props.apiBaseUrl} id={record.id} onUnauthorized={props.onUnauthorized} />
-      <div className="catch-copy"><h3>{fishSpeciesName(record.species, i18n.language, t('fishSpecies.unspecified'))}</h3><time dateTime={record.caught_at}>{formatCaughtAt(record.caught_at, i18n.language)}</time><div className="catch-meta"><span>{record.fishing_method ? t(`catchLogs.methods.${record.fishing_method}`) : '—'}</span><strong>{record.length_cm ?? '—'} <small>cm</small></strong></div></div>
-    </button>
+    const speciesLabel = fishSpeciesName(record.species, i18n.language, t('fishSpecies.unspecified'))
+    const methodLabel = record.fishing_method ? t(`catchLogs.methods.${record.fishing_method}`) : '—'
+    return (
+      <button type="button" className="catch-card portrait-card" key={record.id} onClick={() => openDetail(record.id)}>
+        <CatchThumbnail key={`${record.id}-${revision}`} apiBaseUrl={props.apiBaseUrl} id={record.id} onUnauthorized={props.onUnauthorized} />
+        <div className="portrait-top-badges">
+          <span className="photo-glass-chip">{methodLabel}</span>
+        </div>
+        <div className="portrait-glass-footer">
+          <div className="portrait-footer-row">
+            <h3>{speciesLabel}</h3>
+            <strong className="portrait-size">{record.length_cm != null ? `${record.length_cm} cm` : '—'}</strong>
+          </div>
+          <time className="portrait-meta" dateTime={record.caught_at}>{formatCaughtAt(record.caught_at, i18n.language)}</time>
+        </div>
+      </button>
+    )
   }
   const source = section === 'home' ? recent : list
   const dialogTitle = t(pickingLocation ? 'fishingMap.choose' : photoExpanded ? 'catchLogs.reading.fullPhoto'
@@ -200,47 +216,110 @@ export function CatchLogsWorkspace(props: {
     <div className="catch-detail-footer">
       {error && <div role="alert" className="catch-detail-error">
         <p>{t(error)}</p>
-        <button type="button" className="fs-button" disabled={busy} onClick={reloadDetail}>{t('catchLogs.reading.reload')}</button>
+        <Button type="button" variant="outline" disabled={busy} onClick={reloadDetail}>{t('catchLogs.reading.reload')}</Button>
       </div>}
       {record && (confirmDelete ? (
         <>
           <p>{t('catchLogs.deleteConfirm')}</p>
           <div className="catch-detail-footer-actions">
-            <button
-              type="button" ref={cancelDelete} className="fs-button" disabled={busy}
+            <Button
+              type="button" ref={cancelDelete} variant="outline" disabled={busy}
               onClick={() => { setConfirmDelete(false); setError(null); requestAnimationFrame(() => deleteButton.current?.focus()) }}
             >
               {t('catchLogs.cancel')}
-            </button>
-            <button type="button" className="fs-button catch-detail-danger" disabled={busy} onClick={() => void remove()}>
+            </Button>
+            <Button type="button" variant="destructive" disabled={busy} onClick={() => void remove()}>
               {t(busy ? 'catchLogs.deleting' : 'catchLogs.confirmDelete')}
-            </button>
+            </Button>
           </div>
         </>
       ) : (
         <div className="catch-detail-footer-actions">
-          <button
-            type="button" ref={deleteButton} className="fs-button catch-detail-danger" disabled={busy}
+          <Button
+            type="button" ref={deleteButton} variant="destructive" disabled={busy}
             onClick={() => { setError(null); setConfirmDelete(true) }}
           >
             {t('catchLogs.delete')}
-          </button>
-          <button
-            type="button" className="fs-button green" disabled={busy}
+          </Button>
+          <Button
+            type="button" variant="secondary" disabled={busy}
             onClick={() => { setError(null); setView({ mode: 'edit', record }) }}
           >
             {t('catchLogs.edit')}
-          </button>
+          </Button>
         </div>
       ))}
     </div>
   )
   return <>
-    <section className={section === 'home' ? 'fs-panel recent-catches' : 'catch-workspace'} hidden={!['home', 'logs'].includes(section)}>
-      <div className="section-heading">{section === 'home' ? <h2>{t('v22.recent')}</h2> : <><h1>{t('v22.nav.logs')}</h1><small>{t('v22.private')}</small></>}{section === 'home' && <a href="#logs">{t('v22.allLogs')} →</a>}</div>
-      {section === 'logs' && <div className="catch-toolbar"><div className="filter-buttons">{[false, true].map(value => <button className="fs-button" key={String(value)} aria-pressed={week === value} onClick={() => { setWeek(value); setRange(recentCatchRange()); list.setOffset(0) }}>{t(value ? 'v22.week' : 'v22.all')}</button>)}</div><input type="search" aria-label={t('v22.search')} placeholder={t('v22.search')} value={query} maxLength={200} onChange={event => setQuery(event.target.value)} /></div>}
-      {source.page.status === 'loading' ? <p role="status">{t('catchLogs.loading')}</p> : source.page.status === 'error' ? <div role="alert"><p>{t('catchLogs.loadFailed')}</p><button className="fs-button" onClick={source.refresh}>{t('catchLogs.retry')}</button></div> : !source.page.data?.items.length ? <div className="workspace-empty"><p>{t(section === 'logs' && (search || week) ? 'v22.noMatches' : 'catchLogs.empty')}</p>{section === 'logs' && (query || week) ? <button className="fs-button" onClick={() => { setQuery(''); setWeek(false); list.setOffset(0) }}>{t('v22.clear')}</button> : <button className="fs-button primary" disabled={submission.unresolved} onClick={() => setView({ mode: 'create' })}>{t('catchLogs.add')}</button>}</div> : <div className={section === 'home' ? 'recent-list' : 'catch-grid'}>{(['home', 'logs'].includes(section) ? source.page.data.items : []).map(card)}</div>}
-      {section === 'logs' && <div className="pagination"><button className="fs-button" disabled={list.offset === 0 || list.page.status !== 'ready'} onClick={() => list.setOffset(Math.max(0, list.offset - list.pageSize))}>{t('catchLogs.previous')}</button><span>{t('catchLogs.page', { page: Math.floor(list.offset / list.pageSize) + 1 })}</span><button className="fs-button" disabled={!list.page.data?.has_more || list.page.status !== 'ready'} onClick={() => list.setOffset(list.offset + list.pageSize)}>{t('catchLogs.next')}</button></div>}
+    <section className={section === 'home' ? 'recent-catches' : 'catch-workspace'} hidden={!['home', 'logs'].includes(section)}>
+      {section === 'home' ? (
+        <div className="section-heading">
+          <h2>{t('v22.recent')}</h2>
+          <a href="#logs">{t('v22.allLogs')} →</a>
+        </div>
+      ) : (
+        <div className="workspace-header">
+          <div className="workspace-header-title">
+            <h1>{t('v22.nav.logs')}</h1>
+            <span className="private-pill"><WorkspaceIcon name="lock" />{t('v22.private')}</span>
+          </div>
+          <div className="catch-toolbar">
+            <div className="filter-buttons" role="group" aria-label={t('v22.nav.logs')}>
+              {[false, true].map(value => (
+                <button
+                  type="button"
+                  key={String(value)}
+                  aria-pressed={week === value}
+                  onClick={() => { setWeek(value); setRange(recentCatchRange()); list.setOffset(0) }}
+                >
+                  {t(value ? 'v22.week' : 'v22.all')}
+                </button>
+              ))}
+            </div>
+            <label className="search-capsule">
+              <WorkspaceIcon name="search" />
+              <Input
+                type="search"
+                aria-label={t('v22.search')}
+                placeholder={t('v22.search')}
+                value={query}
+                maxLength={200}
+                onChange={event => setQuery(event.target.value)}
+                className="search-capsule-input"
+              />
+            </label>
+          </div>
+        </div>
+      )}
+      {source.page.status === 'loading' ? (
+        <p className="workspace-status" role="status">{t('catchLogs.loading')}</p>
+      ) : source.page.status === 'error' ? (
+        <div className="workspace-empty" role="alert">
+          <p>{t('catchLogs.loadFailed')}</p>
+          <Button variant="outline" onClick={source.refresh}>{t('catchLogs.retry')}</Button>
+        </div>
+      ) : !source.page.data?.items.length ? (
+        <div className="workspace-empty">
+          <p>{t(section === 'logs' && (search || week) ? 'v22.noMatches' : 'catchLogs.empty')}</p>
+          {section === 'logs' && (query || week) ? (
+            <Button variant="outline" onClick={() => { setQuery(''); setWeek(false); list.setOffset(0) }}>{t('v22.clear')}</Button>
+          ) : (
+            <Button disabled={submission.unresolved} onClick={() => setView({ mode: 'create' })}>{t('catchLogs.add')}</Button>
+          )}
+        </div>
+      ) : (
+        <div className={section === 'home' ? 'recent-list portrait-catch-strip' : 'catch-grid'}>
+          {(['home', 'logs'].includes(section) ? source.page.data.items : []).map(card)}
+        </div>
+      )}
+      {section === 'logs' && (
+        <div className="pagination">
+          <Button variant="outline" disabled={list.offset === 0 || list.page.status !== 'ready'} onClick={() => list.setOffset(Math.max(0, list.offset - list.pageSize))}>{t('catchLogs.previous')}</Button>
+          <span>{t('catchLogs.page', { page: Math.floor(list.offset / list.pageSize) + 1 })}</span>
+          <Button variant="outline" disabled={!list.page.data?.has_more || list.page.status !== 'ready'} onClick={() => list.setOffset(list.offset + list.pageSize)}>{t('catchLogs.next')}</Button>
+        </div>
+      )}
     </section>
     {submission.phase !== 'idle' && (
       <div className="submission-notice" role={submission.phase === 'failed' ? 'alert' : 'status'}>
@@ -248,10 +327,10 @@ export function CatchLogsWorkspace(props: {
           : submission.phase === 'failed' ? 'catchLogs.uploadFailed'
           : submission.phase === 'sending' ? 'catchLogs.saving' : 'v22.waiting')}</span>
         {submission.unresolved && (
-          <button className="fs-button" onClick={() => setView({ mode: 'waiting' })}>{t('v22.progress')}</button>
+          <Button variant="outline" onClick={() => setView({ mode: 'waiting' })}>{t('v22.progress')}</Button>
         )}
         {submission.phase === 'success' && submission.logId && (
-          <button className="fs-button" onClick={() => openDetail(submission.logId!)}>{t('v22.viewCatch')}</button>
+          <Button variant="outline" onClick={() => openDetail(submission.logId!)}>{t('v22.viewCatch')}</Button>
         )}
       </div>
     )}
@@ -269,7 +348,7 @@ export function CatchLogsWorkspace(props: {
         else setView({ mode: 'closed' })
       }}
     >
-      {(view.mode === 'create' || view.mode === 'waiting') && submission.unresolved ? <div className="workspace-empty"><p role="status">{t(submission.phase === 'sending' ? 'catchLogs.saving' : 'v22.waiting')}</p>{submission.phase !== 'sending' && <button className="fs-button" onClick={() => setView({ mode: 'closed' })}>{t('v22.hide')}</button>}</div>
+      {(view.mode === 'create' || view.mode === 'waiting') && submission.unresolved ? <div className="workspace-empty"><p role="status">{t(submission.phase === 'sending' ? 'catchLogs.saving' : 'v22.waiting')}</p>{submission.phase !== 'sending' && <Button variant="outline" onClick={() => setView({ mode: 'closed' })}>{t('v22.hide')}</Button>}</div>
         : view.mode === 'create' || view.mode === 'edit' ? <CatchLogForm
           key={view.mode === 'edit' ? view.record.id : `new-${submission.revision}`}
           apiBaseUrl={props.apiBaseUrl}
@@ -304,7 +383,7 @@ export function CatchLogsWorkspace(props: {
             setView({ mode: 'closed' })
           } : undefined}
         />
-        : <div role="status"><p>{t(detail.status === 'error' ? detail.missing ? 'catchLogs.notFound' : 'catchLogs.loadFailed' : 'catchLogs.loading')}</p>{detail.status === 'error' && <button className="fs-button" onClick={retry}>{t('catchLogs.retry')}</button>}</div>}
+        : <div role="status"><p>{t(detail.status === 'error' ? detail.missing ? 'catchLogs.notFound' : 'catchLogs.loadFailed' : 'catchLogs.loading')}</p>{detail.status === 'error' && <Button variant="outline" onClick={retry}>{t('catchLogs.retry')}</Button>}</div>}
     </WorkspaceDialog>}
   </>
 }

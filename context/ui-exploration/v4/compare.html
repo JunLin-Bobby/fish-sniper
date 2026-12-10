@@ -3,259 +3,162 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>FishSniper · v4 Layout &amp; Palette Studio (Webapp + Mobile · Dark vs Light)</title>
+  <title>FishSniper · v4 Clean Glass Studio (Webapp + Mobile)</title>
   <style>
     *, *::before, *::after { box-sizing: border-box; }
     body {
       margin: 0;
       font-family: 'Fira Sans', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang TC', sans-serif;
-      background: #060D1A;
-      color: #F8FAFC;
+      background:
+        radial-gradient(ellipse 60% 42% at 15% 0%, rgba(46, 232, 138, 0.10), transparent 58%),
+        radial-gradient(ellipse 52% 40% at 85% 4%, rgba(56, 214, 255, 0.09), transparent 58%),
+        #04090D;
+      color: #F2F8F6;
       min-height: 100dvh;
     }
-    .studio-header {
+    .studio-bar {
       position: sticky;
       top: 0;
-      z-index: 30;
+      z-index: 40;
       display: flex;
       align-items: center;
       justify-content: space-between;
       flex-wrap: wrap;
-      gap: 14px;
-      padding: 14px 24px;
-      background: rgba(6, 13, 26, 0.92);
-      border-bottom: 1px solid rgba(148, 184, 218, 0.16);
-      backdrop-filter: blur(14px);
-    }
-    .studio-brand {
-      display: flex;
-      align-items: center;
       gap: 12px;
+      padding: 12px 24px;
+      background: rgba(6, 13, 18, 0.88);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-bottom: 1px solid rgba(164, 214, 210, 0.14);
     }
+    .studio-brand { display: flex; align-items: center; gap: 10px; }
     .studio-brand img {
-      width: 40px;
-      height: 40px;
-      border-radius: 10px;
-      object-fit: cover;
-      border: 1px solid rgba(42, 245, 137, 0.45);
-      background: #fff;
+      width: 34px; height: 34px; border-radius: 8px; object-fit: cover;
+      border: 1px solid rgba(46, 232, 138, 0.4); background: #fff;
     }
-    .studio-brand h1 {
-      margin: 0;
-      font-size: 17px;
-      font-weight: 700;
-    }
-    .studio-brand p {
-      margin: 2px 0 0;
-      font-size: 12px;
-      color: #A4B5C8;
-    }
-    .studio-controls {
-      display: flex;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 10px;
-    }
+    .studio-brand h1 { margin: 0; font-size: 16px; }
+    .studio-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
     .seg {
-      display: inline-flex;
-      gap: 4px;
-      padding: 4px;
-      border-radius: 10px;
-      background: #0B1628;
-      border: 1px solid rgba(148, 184, 218, 0.18);
+      display: inline-flex; gap: 3px; padding: 3px; border-radius: 10px;
+      background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(164, 214, 210, 0.14);
     }
     .seg button, .link-btn {
-      cursor: pointer;
-      border: 1px solid transparent;
-      background: transparent;
-      color: #A4B5C8;
-      font: inherit;
-      font-size: 12px;
-      font-weight: 600;
-      padding: 7px 12px;
-      border-radius: 7px;
-      text-decoration: none;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
+      cursor: pointer; border: 1px solid transparent; background: transparent;
+      color: #98B1B8; font: inherit; font-size: 12px; font-weight: 600;
+      padding: 6px 12px; border-radius: 7px; text-decoration: none;
+      display: inline-flex; align-items: center; gap: 6px;
     }
-    .seg button[aria-pressed="true"] {
-      background: #102E2B;
-      color: #98FFD0;
-      border-color: rgba(42, 245, 137, 0.4);
-    }
-    .link-btn {
-      background: #10243A;
-      color: #F8FAFC;
-      border-color: rgba(148, 184, 218, 0.22);
-    }
-    .link-btn.emerald {
-      background: #2AF589;
-      color: #030712;
-      border-color: #2AF589;
-    }
-    .studio-grid {
-      display: grid;
-      gap: 24px;
-      padding: 24px;
-      max-width: 1840px;
-      margin: 0 auto;
-    }
-    .pair-row {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) 410px;
-      gap: 20px;
-      align-items: start;
-    }
-    .device-card {
-      background: #0A1424;
-      border: 1px solid rgba(148, 184, 218, 0.18);
-      border-radius: 18px;
-      overflow: hidden;
-      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
-    }
-    .device-card.light-frame {
-      border-color: rgba(22, 184, 130, 0.45);
+    .seg button[aria-pressed="true"] { background: #2EE88A; color: #03140C; }
+    .link-btn { background: rgba(255, 255, 255, 0.06); color: #F2F8F6; border-color: rgba(164, 214, 210, 0.18); }
+    .studio-grid { display: grid; gap: 20px; padding: 20px 24px; max-width: 1840px; margin: 0 auto; }
+    .pair-row { display: grid; grid-template-columns: minmax(0, 1fr) 410px; gap: 18px; align-items: start; }
+    .device-shell {
+      background: rgba(14, 24, 30, 0.62); border: 1px solid rgba(164, 214, 210, 0.14);
+      border-radius: 16px; overflow: hidden;
     }
     .device-bar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      padding: 10px 16px;
-      background: #0F1D33;
-      border-bottom: 1px solid rgba(148, 184, 218, 0.14);
-      font-size: 12px;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 14px; font-size: 12px; color: #98B1B8;
+      border-bottom: 1px solid rgba(164, 214, 210, 0.12);
     }
-    .device-bar strong {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-    }
-    .dot {
-      width: 9px;
-      height: 9px;
-      border-radius: 50%;
-      background: #2AF589;
-    }
-    .dot.light {
-      background: #38D6FF;
-    }
-    .device-bar a {
-      color: #98FFD0;
-      text-decoration: none;
-      font-weight: 600;
-    }
-    iframe {
-      display: block;
-      width: 100%;
-      border: 0;
-      background: #030712;
-    }
-    .webapp-frame {
-      height: 820px;
-    }
-    .mobile-frame {
-      width: 390px;
-      max-width: 100%;
-      height: 820px;
-      margin: 0 auto;
-    }
-    @media (max-width: 1280px) {
-      .pair-row {
-        grid-template-columns: 1fr;
-      }
-    }
+    .device-bar strong { color: #F2F8F6; display: inline-flex; align-items: center; gap: 8px; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #2EE88A; }
+    .dot.cyan { background: #38D6FF; }
+    iframe { display: block; width: 100%; border: 0; background: #04090D; }
+    .desktop-frame { height: 800px; }
+    .mobile-frame { width: 390px; max-width: 100%; height: 800px; margin: 0 auto; }
+    @media (max-width: 1260px) { .pair-row { grid-template-columns: 1fr; } }
   </style>
 </head>
 <body>
-  <header class="studio-header">
+  <header class="studio-bar">
     <div class="studio-brand">
-      <img src="assets/logo-crystal-bass.jpg" alt="FishSniper Logo">
-      <div>
-        <h1>FishSniper v4 · Webapp &amp; Mobile 雙主題對照工作台</h1>
-        <p>Dark (Obsidian Emerald 黑主綠輔最佳化) vs Light (Crystalline Jade 躍魚 Logo 晶翠冰湖亮色)</p>
-      </div>
+      <img src="assets/logo-crystal-bass.jpg" alt="FishSniper">
+      <h1>FishSniper v4 · Clean Glass 對照工作台</h1>
     </div>
     <div class="studio-controls">
       <div class="seg" role="group" aria-label="Workspace">
-        <button type="button" data-view="home" aria-pressed="true">總覽 #home</button>
-        <button type="button" data-view="map" aria-pressed="false">地圖 #map</button>
-        <button type="button" data-view="logs" aria-pressed="false">紀錄 #logs</button>
-        <button type="button" data-view="gear" aria-pressed="false">裝備 #gear</button>
-        <button type="button" data-view="ai" aria-pressed="false">AI 策略 #ai</button>
+        <button type="button" data-view="home" aria-pressed="true">總覽</button>
+        <button type="button" data-view="map" aria-pressed="false">地圖</button>
+        <button type="button" data-view="logs" aria-pressed="false">魚獲</button>
+        <button type="button" data-view="gear" aria-pressed="false">裝備</button>
+        <button type="button" data-view="ai" aria-pressed="false">AI</button>
+      </div>
+      <div class="seg" role="group" aria-label="Dark Preset">
+        <button type="button" data-dark="dark-glass" aria-pressed="true">暗夜輕玻璃</button>
+        <button type="button" data-dark="oled-crisp" aria-pressed="false">純黑極簡 OLED</button>
       </div>
       <div class="seg" role="group" aria-label="Language">
         <button type="button" data-lang="zh" aria-pressed="true">繁中</button>
         <button type="button" data-lang="en" aria-pressed="false">EN</button>
       </div>
-      <a class="link-btn emerald" href="index.html">開啟黑綠版 (Dark)</a>
-      <a class="link-btn" href="light.html">開啟晶翠亮色版 (Light)</a>
+      <a class="link-btn" href="index.html">單頁開啟 ↗</a>
     </div>
   </header>
 
   <main class="studio-grid">
-    <!-- Row 1: Dark Theme (Webapp + Mobile) -->
-    <section class="pair-row" aria-label="Dark Theme Obsidian Emerald">
-      <div class="device-card">
+    <section class="pair-row">
+      <div class="device-shell">
         <div class="device-bar">
-          <strong><span class="dot"></span>版本 A · Dark (Obsidian Emerald 黑主綠輔) — Webapp Desktop (≥960px 側欄布局)</strong>
-          <a href="index.html" target="_blank" rel="noopener">獨立視窗開啟 ↗</a>
+          <strong><span class="dot"></span>深色輕玻璃 Webapp (Desktop ≥960px)</strong>
+          <a class="link-btn" id="open-dark" href="index.html?style=dark-glass" target="_blank" rel="noopener">開啟 ↗</a>
         </div>
-        <iframe class="webapp-frame" data-theme="dark" src="index.html?theme=dark#home" title="Dark Webapp Preview"></iframe>
+        <iframe class="desktop-frame" id="f-dark-web" src="index.html?style=dark-glass#home" title="Dark Webapp"></iframe>
       </div>
-      <div class="device-card">
+      <div class="device-shell">
         <div class="device-bar">
-          <strong><span class="dot"></span>版本 A · Dark — Mobile (390px 頂欄+底導覽)</strong>
-          <span>390 × 820</span>
+          <strong><span class="dot"></span>深色輕玻璃 Mobile (390px)</strong>
+          <span>390 × 800</span>
         </div>
-        <iframe class="mobile-frame" data-theme="dark" src="index.html?theme=dark#home" title="Dark Mobile Preview"></iframe>
+        <iframe class="mobile-frame" id="f-dark-mob" src="index.html?style=dark-glass#home" title="Dark Mobile"></iframe>
       </div>
     </section>
 
-    <!-- Row 2: Light Theme (Webapp + Mobile) -->
-    <section class="pair-row" aria-label="Light Theme Crystalline Jade">
-      <div class="device-card light-frame">
+    <section class="pair-row">
+      <div class="device-shell">
         <div class="device-bar">
-          <strong><span class="dot light"></span>版本 B · Light (Crystalline Jade 躍魚 Logo 亮色) — Webapp Desktop (≥960px 側欄布局)</strong>
-          <a href="light.html" target="_blank" rel="noopener">獨立視窗開啟 ↗</a>
+          <strong><span class="dot cyan"></span>冰湖亮白輕玻璃 Webapp (Desktop ≥960px)</strong>
+          <a class="link-btn" id="open-light" href="light.html?style=light-glass" target="_blank" rel="noopener">開啟 ↗</a>
         </div>
-        <iframe class="webapp-frame" data-theme="light" src="light.html?theme=light#home" title="Light Webapp Preview"></iframe>
+        <iframe class="desktop-frame" id="f-light-web" src="light.html?style=light-glass#home" title="Light Webapp"></iframe>
       </div>
-      <div class="device-card light-frame">
+      <div class="device-shell">
         <div class="device-bar">
-          <strong><span class="dot light"></span>版本 B · Light — Mobile (390px 頂欄+底導覽)</strong>
-          <span>390 × 820</span>
+          <strong><span class="dot cyan"></span>冰湖亮白輕玻璃 Mobile (390px)</strong>
+          <span>390 × 800</span>
         </div>
-        <iframe class="mobile-frame" data-theme="light" src="light.html?theme=light#home" title="Light Mobile Preview"></iframe>
+        <iframe class="mobile-frame" id="f-light-mob" src="light.html?style=light-glass#home" title="Light Mobile"></iframe>
       </div>
     </section>
   </main>
 
   <script>
-    let currentView = 'home';
-    let currentLang = 'zh';
-    function syncFrames() {
-      document.querySelectorAll('iframe').forEach(frame => {
-        const theme = frame.dataset.theme;
-        const file = theme === 'light' ? 'light.html' : 'index.html';
-        frame.src = `${file}?theme=${theme}&lang=${currentLang}#${currentView}`;
-      });
+    let view = 'home', lang = 'zh', darkStyle = 'dark-glass';
+    function sync() {
+      const darkUrl = `index.html?style=${darkStyle}&lang=${lang}#${view}`;
+      const lightUrl = `light.html?style=light-glass&lang=${lang}#${view}`;
+      document.getElementById('f-dark-web').src = darkUrl;
+      document.getElementById('f-dark-mob').src = darkUrl;
+      document.getElementById('open-dark').href = darkUrl;
+      document.getElementById('f-light-web').src = lightUrl;
+      document.getElementById('f-light-mob').src = lightUrl;
+      document.getElementById('open-light').href = lightUrl;
     }
-    document.querySelectorAll('[data-view]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        currentView = btn.dataset.view;
-        document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
-        syncFrames();
-      });
-    });
-    document.querySelectorAll('[data-lang]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        currentLang = btn.dataset.lang;
-        document.querySelectorAll('[data-lang]').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
-        syncFrames();
-      });
-    });
+    document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => {
+      view = b.dataset.view;
+      document.querySelectorAll('[data-view]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+      sync();
+    }));
+    document.querySelectorAll('[data-dark]').forEach(b => b.addEventListener('click', () => {
+      darkStyle = b.dataset.dark;
+      document.querySelectorAll('[data-dark]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+      sync();
+    }));
+    document.querySelectorAll('[data-lang]').forEach(b => b.addEventListener('click', () => {
+      lang = b.dataset.lang;
+      document.querySelectorAll('[data-lang]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+      sync();
+    }));
   </script>
 </body>
 </html>

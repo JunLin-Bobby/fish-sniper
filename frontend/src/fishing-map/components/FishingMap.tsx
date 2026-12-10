@@ -1,3 +1,4 @@
+import { Button } from '../../components/ui/button.tsx'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
@@ -211,16 +212,16 @@ export function FishingMap({ label, camera, pins, selectedId, onViewportChange, 
     {instance && <>
       <div className="fishing-map-attribution-band" aria-hidden="true" />
       <div className="fishing-map-tools">
-        <button type="button" className="fs-button" aria-label={t('v22.zoomIn')} onClick={() => { reportInteraction(); instance.map.zoomIn() }}>+</button>
-        <button type="button" className="fs-button" aria-label={t('v22.zoomOut')} onClick={() => { reportInteraction(); instance.map.zoomOut() }}>−</button>
+        <Button type="button" variant="outline" aria-label={t('v22.zoomIn')} onClick={() => { reportInteraction(); instance.map.zoomIn() }}>+</Button>
+        <Button type="button" variant="outline" aria-label={t('v22.zoomOut')} onClick={() => { reportInteraction(); instance.map.zoomOut() }}>−</Button>
       </div>
       {picking && <div className="fishing-map-crosshair" aria-hidden="true" />}
-      {onPick && center && <button type="button" className="fs-button fishing-map-center" onClick={() => onPick(center)}>{t('fishingMap.useCenter')}</button>}
+      {onPick && center && <Button type="button" variant="outline" className="fishing-map-center" onClick={() => onPick(center)}>{t('fishingMap.useCenter')}</Button>}
       {pins.map(pin => <FishingMapPin key={pin.id} instance={instance} pin={pin} selected={pin.id === selectedId} onSelect={onSelect} />)}
     </>}
     {!instance && <div className="fishing-map-status" role={failed || !accessToken ? 'alert' : 'status'}>
       <p>{t(!accessToken ? 'fishingMap.unconfigured' : failed ? 'fishingMap.basemapFailed' : 'fishingMap.loadingBasemap')}</p>
-      {failed && <button type="button" className="fs-button" onClick={retry}>{t('catchLogs.retry')}</button>}
+      {failed && <Button type="button" variant="outline" onClick={retry}>{t('catchLogs.retry')}</Button>}
     </div>}
   </div>
 }

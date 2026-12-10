@@ -24,9 +24,9 @@
   display: grid;
   gap: 8px;
 }
-.fishing-map-tools .fs-button,
+.fishing-map-tools [data-slot="button"],
 .fishing-map .fishing-map-center { background: var(--fs-surface); }
-.fishing-map-tools .fs-button { min-width: 44px; padding-inline: 0; font-size: 1.2rem; }
+.fishing-map-tools [data-slot="button"] { min-width: 44px; padding-inline: 0; font-size: 1.2rem; }
 .fishing-map-crosshair {
   position: absolute;
   top: 50%;
@@ -77,15 +77,12 @@
 .fishing-map-summary, .catch-location-picker { display: grid; min-width: 0; gap: 12px; }
 .fishing-map-summary h2, .fishing-map-selected h3 { font-weight: 650; }
 .fishing-map-summary p, .catch-location-picker p { color: var(--fs-muted); }
-.fishing-map-summary > .fs-button, .fishing-map-selected .fs-button { justify-self: start; }
-.fishing-map-summary [role='alert'] .fs-button { margin-top: 8px; }
+.fishing-map-summary > [data-slot="button"], .fishing-map-selected [data-slot="button"] { justify-self: start; }
+.fishing-map-summary [role='alert'] [data-slot="button"] { margin-top: 8px; }
 .fishing-map-selected {
   display: grid;
   gap: 8px;
   padding: 12px;
-  background: var(--fs-surface);
-  border: 1px solid var(--fs-line);
-  border-radius: 10px;
 }
 .fishing-map-selected time, .fishing-map-list time { color: var(--fs-muted); font-size: .875rem; }
 .fishing-map-list { display: grid; gap: 4px; max-height: min(42dvh, 420px); overflow: auto; }

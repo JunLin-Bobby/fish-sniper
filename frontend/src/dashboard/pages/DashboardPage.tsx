@@ -1,3 +1,5 @@
+import { Button } from '../../components/ui/button.tsx'
+import { Card } from '../../components/ui/card.tsx'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { SignOutButton } from '../../auth/components/SignOutButton.tsx'
@@ -46,43 +48,61 @@ export function DashboardPage(props: { apiBaseUrl: string; onSignOut: () => void
   // 地圖空狀態與全域按鈕使用同一個新增流程。
   function requestCreate() { setCreateRequest(value => value + 1) }
 
-  return <MapSessionProvider owner={currentUser.user?.id}><TacticalShell activeSection={activeSection} onCreate={requestCreate} createDisabled={createDisabled} sessionLabel={sessionLabel} actions={<SignOutButton onSignOut={props.onSignOut} />}>
+  return <MapSessionProvider owner={currentUser.user?.id}><TacticalShell activeSection={activeSection} onCreate={requestCreate} createDisabled={createDisabled} sessionLabel={sessionLabel} accountEmail={currentUser.user?.email} actions={<SignOutButton onSignOut={props.onSignOut} />}>
     {home && <>
       <h1 className="sr-only">{t('v22.nav.home')}</h1>
       <div className="departure-grid">
-        <WeatherCard weather={weather} locating={status === 'requesting'} location={location ? location.name || `${location.latitude.toFixed(2)}, ${location.longitude.toFixed(2)}` : ''} onLocation={() => { setReturnWeather(false); setDialog('location') }} onDetails={() => setDialog('weather')} onRetry={retry} />
-        <section className="fs-panel daily-brief">
+        <WeatherCard
+          weather={weather}
+          locating={status === 'requesting'}
+          location={location ? location.name || `${location.latitude.toFixed(2)}, ${location.longitude.toFixed(2)}` : ''}
+          daysAhead={daysAhead}
+          onDaysAheadChange={setDaysAhead}
+          onLocation={() => { setReturnWeather(false); setDialog('location') }}
+          onDetails={() => setDialog('weather')}
+          onRetry={retry}
+        />
+        <Card asChild className="panel-card daily-brief"><section aria-label={t('v22.daily')}>
           <div className="section-heading">
-            <h2>{t('v22.daily')}</h2>
-            <span className="preview-badge">AI · {t('v22.preview')}</span>
+            <span className="preview-badge"><WorkspaceIcon name="ai" />AI · {t('v22.preview')}</span>
+            <button type="button" className="text-action" onClick={() => setDialog('basis')}>{t('v22.basis')}</button>
           </div>
+          <h2 className="sr-only">{t('v22.daily')}</h2>
           <h3>{t('v22.advice')}</h3>
           <p>{t('v22.adviceText')}</p>
           <div className="brief-actions">
-            <a className="fs-button green" href="#ai">{t('v22.plan')} →</a>
-            <button className="text-action" onClick={() => setDialog('basis')}>{t('v22.basis')}</button>
+            <Button asChild variant="secondary"><a href="#ai">{t('v22.plan')} →</a></Button>
           </div>
           <svg className="shoreline" viewBox="0 0 260 260" aria-hidden="true">
-            <g fill="none" stroke="currentColor">
-              {[0, 15, 30, 45, 60].map(y => <path key={y} transform={`translate(0 ${y})`} d="M290 10C120 20 230 110 80 140S40 240-10 270" />)}
+            <g fill="none" stroke="currentColor" strokeWidth="1.2">
+              {[0, 18, 36, 54, 72].map(y => <path key={y} transform={`translate(0 ${y})`} d="M290 10C120 20 230 110 80 140S40 240-10 270" />)}
             </g>
           </svg>
-        </section>
+        </section></Card>
       </div>
     </>}
     <div className={home ? 'home-bottom' : undefined}>
       <CatchLogsWorkspace apiBaseUrl={props.apiBaseUrl} onUnauthorized={props.onSignOut} submission={submission} section={activeSection} createRequest={createRequest} detailRequest={detailRequest} onModalChange={setCatchModal}
         onCatchChange={() => setMapRevision(value => value + 1)}
         onShowOnMap={(id, position) => { setMapTarget({ id, location: position }); window.location.hash = 'map' }} />
-      {home && <section className="fs-panel gear-callout">
-        <div className="section-heading"><h2>{t('v22.nav.gear')}</h2><WorkspaceIcon name="gear" /></div>
-        <svg className="gear-art" viewBox="0 0 450 120" aria-hidden="true">
-          <path d="M48 91 399 23M48 91l62-12m8-2 5 13m14-15 245-47M381 26v54q0 18-10 10" fill="none" stroke="currentColor" strokeWidth="3" />
-          <circle cx="123" cy="90" r="12" fill="none" stroke="currentColor" />
-        </svg>
-        <p>{t('v22.preview')}</p>
-        <a href="#gear">{t('v22.viewGear')} →</a>
-      </section>}
+      {home && <div className="home-side-stack">
+        <Card asChild className="panel-card gear-callout"><section>
+          <div className="section-heading">
+            <h2>{t('v22.nav.gear')}</h2>
+            <a href="#gear">{t('v22.viewGear')} →</a>
+          </div>
+          <div className="gear-art-well" aria-hidden="true">
+            <svg className="gear-art" viewBox="0 0 420 92">
+              <path d="M28 72 L386 16" fill="none" stroke="var(--fs-green)" strokeWidth="2.8" strokeLinecap="round" />
+              <path d="M28 72 L96 61" fill="none" stroke="var(--fs-ink)" strokeWidth="5.2" strokeLinecap="round" opacity="0.5" />
+              <circle cx="118" cy="64" r="13" fill="none" stroke="var(--fs-cyan)" strokeWidth="2.4" />
+              <circle cx="118" cy="64" r="4.5" fill="var(--fs-green)" />
+              <path d="M368 19 V62 Q368 78 354 72" fill="none" stroke="var(--fs-cyan)" strokeWidth="1.8" strokeDasharray="3 3" />
+            </svg>
+          </div>
+          <p>{t('v22.preview')}</p>
+        </section></Card>
+      </div>}
     </div>
     {activeSection === 'map' && <FishingMapWorkspace apiBaseUrl={props.apiBaseUrl} revision={mapRevision}
       target={mapTarget} onUnauthorized={props.onSignOut} onOpenDetail={id => setDetailRequest({ id })}
@@ -92,7 +112,7 @@ export function DashboardPage(props: { apiBaseUrl: string; onSignOut: () => void
       {dialog === 'basis' && <p>{t('v22.basisText')}</p>}
       {dialog === 'location' && <LocationPicker apiBaseUrl={props.apiBaseUrl} location={location} status={status} onUseCurrentLocation={requestBrowserLocation} onSelectLocation={value => { selectLocation(value); setDialog(returnWeather ? 'weather' : null) }} onUnauthorized={props.onSignOut} />}
       {dialog === 'weather' && <div className="weather-detail">
-        <button className="fs-button" onClick={() => { setReturnWeather(true); setDialog('location') }}>{location ? location.name || `${location.latitude.toFixed(2)}, ${location.longitude.toFixed(2)}` : t('v22.location')}</button>
+        <Button variant="outline" onClick={() => { setReturnWeather(true); setDialog('location') }}>{location ? location.name || `${location.latitude.toFixed(2)}, ${location.longitude.toFixed(2)}` : t('v22.location')}</Button>
         <ForecastDatePicker daysAhead={daysAhead} onChange={setDaysAhead} />
         <p>{weather.data?.timezone}</p>
         {weather.status === 'ready' && weather.data && <WeatherSummary weather={weather.data} />}

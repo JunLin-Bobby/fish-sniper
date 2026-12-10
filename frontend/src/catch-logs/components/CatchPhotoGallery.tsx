@@ -1,3 +1,4 @@
+import { Button } from '../../components/ui/button.tsx'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { HttpStatusError, NetworkRequestError, RequestTimeoutError } from '../../api/http.ts'
@@ -74,7 +75,7 @@ export function CatchPhotoGallery(props: {
   const loading = status === 'loading' || (photo && !failedImage && loadedUrl !== photo.url)
   const unavailable = Boolean(failedImage || status === 'error')
   const statusText = t(unavailable ? 'v22.photoFailed' : loading ? 'catchLogs.photos.loading' : 'v22.photoMissing')
-  const retryButton = <button type="button" className="fs-button" disabled={props.busy} onClick={retry}>{t('catchLogs.retry')}</button>
+  const retryButton = <Button type="button" variant="outline" disabled={props.busy} onClick={retry}>{t('catchLogs.retry')}</Button>
 
   return (
     <section ref={galleryRef} tabIndex={-1} aria-label={t('catchLogs.reading.photos')} className="catch-photo-gallery">
@@ -86,31 +87,31 @@ export function CatchPhotoGallery(props: {
           <p role="status">{statusText}</p>
           {unavailable && retryButton}
         </>}
-        controls={photo && <button type="button" ref={deleteRef}
-          className="catch-photo-icon catch-photo-icon--remove" disabled={actionsLocked || confirm}
+        controls={photo && <Button variant="outline" ref={deleteRef}
+          className="catch-photo-icon catch-photo-icon--remove p-0" disabled={actionsLocked || confirm}
           aria-label={t('catchLogs.photos.delete')}
-          onClick={() => { setError(null); setConfirmId(photo.id) }}>−</button>}
+          onClick={() => { setError(null); setConfirmId(photo.id) }}>−</Button>}
       />
 
       <div className="catch-photo-controls" hidden={props.expanded}>
         {confirm && <div className="catch-photo-confirm">
           <p>{t(props.onApplyTime ? 'catchLogs.photos.deleteConfirm' : 'catchLogs.photos.editDeleteConfirm')}</p>
           <div className="catch-detail-footer-actions">
-            <button type="button" ref={cancelRef} className="fs-button" disabled={actionsLocked}
+            <Button type="button" ref={cancelRef} variant="outline" disabled={actionsLocked}
               onClick={() => {
                 setConfirmId(null)
                 setError(null)
                 requestAnimationFrame(() => deleteRef.current?.focus({ preventScroll: true }))
-              }}>{t('catchLogs.cancel')}</button>
-            <button type="button" className="fs-button catch-detail-danger" disabled={actionsLocked}
+              }}>{t('catchLogs.cancel')}</Button>
+            <Button type="button" variant="destructive" disabled={actionsLocked}
               onClick={() => void act(() => props.onDelete(photo.id), photo.id)}>
               {t(props.busy ? 'catchLogs.deleting' : 'catchLogs.confirmDelete')}
-            </button>
+            </Button>
           </div>
         </div>}
         {error && <div role="alert" className="catch-detail-error">
           <p>{t(error)}</p>
-          <button type="button" className="fs-button" disabled={props.busy} onClick={retry}>{t('catchLogs.reading.reloadPhotos')}</button>
+          <Button type="button" variant="outline" disabled={props.busy} onClick={retry}>{t('catchLogs.reading.reloadPhotos')}</Button>
         </div>}
         {status === 'error' && photo && !failedImage && <div role="status">
           <p>{t('catchLogs.reading.photoReloadFailed')}</p>{retryButton}

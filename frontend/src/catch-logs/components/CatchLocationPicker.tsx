@@ -1,3 +1,4 @@
+import { Button } from '../../components/ui/button.tsx'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { LocatedFishingMap } from '../../fishing-map/components/LocatedFishingMap.tsx'
@@ -46,9 +47,9 @@ export function CatchLocationPicker({ initialLocation, photoLocation, allowPhoto
       }) : t('fishingMap.noSelection')}
     </p>
     <div className="catch-location-actions">
-      <button type="button" className="fs-button" onClick={onCancel}>{t('catchLogs.cancel')}</button>
-      <button type="button" className="fs-button green" disabled={!candidate}
-        onClick={() => { if (candidate) onConfirm(candidate) }}>{t('fishingMap.confirm')}</button>
+      <Button type="button" variant="outline" onClick={onCancel}>{t('catchLogs.cancel')}</Button>
+      <Button type="button" variant="secondary" disabled={!candidate}
+        onClick={() => { if (candidate) onConfirm(candidate) }}>{t('fishingMap.confirm')}</Button>
     </div>
   </div>
 }

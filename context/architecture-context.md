@@ -87,10 +87,10 @@ flowchart LR
 
 ## 功能流程
 
-- 天氣的 API、圖表、時區與快取見 [天氣規格](feature-specs/01-weather.md)。
-- 魚獲欄位與魚種選單見 [魚獲規格](feature-specs/02-catch-logs.md)。
+- 天氣的 API、圖表、時區與快取見 [天氣規格](feature-specs/03-weather.md)。
+- 魚獲欄位與魚種選單見 [魚獲規格](feature-specs/04-catch-logs.md)。
 - `CatchLogService` 協調魚獲、魚種與 `CatchPhotoService`；照片 service 不反向呼叫魚獲 service。
-- 照片發布、Storage 補償與清理見 [照片與提交規格](feature-specs/03-photo-submission.md)。
+- 照片發布、Storage 補償與清理見 [照片與提交規格](feature-specs/05-photo-submission.md)。
 
 ## 本機環境與資料庫版本
 

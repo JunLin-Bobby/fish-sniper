@@ -1,3 +1,4 @@
+import { Button } from '../../components/ui/button.tsx'
 import { useEffect, useEffectEvent, useRef, useState, type ComponentProps } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useDeviceLocation } from '../../location/DeviceLocationProvider.tsx'
@@ -73,22 +74,22 @@ export function LocatedFishingMap({ cameraTarget, apiBaseUrl, onUnauthorized, on
           hideCurrentLocation label={t('fishingMap.position.chooseRegion')}
           onUseCurrentLocation={() => void locate()} onUnauthorized={onUnauthorized}
           onSelectLocation={location => { version.current++; setCamera({ location, widthMeters: 5000 }); setManual(false) }} />
-        <button type="button" className="fs-button" onClick={() => { setManual(false); version.current++ }}>{t('fishingMap.position.back')}</button>
+        <Button type="button" variant="outline" onClick={() => { setManual(false); version.current++ }}>{t('fishingMap.position.back')}</Button>
       </> : <>
         <h3>{t('fishingMap.position.title')}</h3>
         <p role="status">{t(waiting ? 'fishingMap.position.locating' : message)}</p>
-        <button type="button" className="fs-button primary" disabled={waiting || device.status === 'unsupported'}
-          onClick={() => void locate()}>{t(waiting ? 'fishingMap.position.locating' : 'fishingMap.position.getLocation')}</button>
-        <button type="button" className="fs-button" onClick={skip}>{t('fishingMap.position.skip')}</button>
+        <Button type="button" disabled={waiting || device.status === 'unsupported'}
+          onClick={() => void locate()}>{t(waiting ? 'fishingMap.position.locating' : 'fishingMap.position.getLocation')}</Button>
+        <Button type="button" variant="outline" onClick={skip}>{t('fishingMap.position.skip')}</Button>
       </>}
     </div>
   </div>
 
   return <div className="located-fishing-map">
     <div className="fishing-map-location-action">
-      <button type="button" className="fs-button" disabled={waiting || device.status === 'unsupported'} onClick={() => void locate()}>
+      <Button type="button" variant="outline" disabled={waiting || device.status === 'unsupported'} onClick={() => void locate()}>
         {t(waiting ? 'fishingMap.position.locating' : 'fishingMap.position.myLocation')}
-      </button>
+      </Button>
       {device.status !== 'ready' && device.status !== 'prompt' && !waiting && <span role="status">{t(message)}</span>}
     </div>
     <FishingMap {...mapProps} camera={camera} onViewportChange={onViewportChange} onInteraction={interacted}

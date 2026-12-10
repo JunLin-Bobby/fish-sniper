@@ -1,6 +1,6 @@
 # v2 · Outdoors
 
-2026-11-10 更新的互動草稿，採用炭黑背景、森林綠區塊與鮮葉綠操作色，搭配真實攝影。依據 [儀表板需求](../../feature-specs/04-dashboard-layout.md)，重新安排首頁、導覽與元件邊界。
+2026-11-10 更新的互動草稿，採用炭黑背景、森林綠區塊與鮮葉綠操作色，搭配真實攝影。依據 [儀表板需求](../../feature-specs/06-dashboard-layout.md)，重新安排首頁、導覽與元件邊界。
 
 [開啟 Demo](index.html) · [桌面預覽](previews/desktop.png) · [手機預覽](previews/mobile.png) · [手機表單](previews/form-mobile.png)
 

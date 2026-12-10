@@ -26,7 +26,7 @@ function MetricChart(props: {
   }, [])
 
   return (
-    <article className="min-w-0 rounded-xl border border-white/10 bg-black/20 p-3">
+    <article className="min-w-0 rounded-xl border border-(--fs-line) bg-(--fs-sub) p-3">
       <h3 className="mb-2 min-h-10 text-sm font-semibold">{props.title}</h3>
       <div className="h-[240px] w-full sm:h-[260px]" role="img" aria-label={props.ariaLabel}>
         {hasData ? (
@@ -39,12 +39,12 @@ function MetricChart(props: {
                 </linearGradient>
               </defs>
               <CartesianGrid stroke="rgba(255,255,255,.08)" vertical={false} />
-              <XAxis dataKey="label" tick={{ fill: '#94a3b8', fontSize: 10 }} interval={tickInterval} />
+              <XAxis dataKey="label" tick={{ fill: '#98aeb4', fontSize: 10 }} interval={tickInterval} />
               <YAxis
-                tick={{ fill: '#94a3b8', fontSize: 10 }}
+                tick={{ fill: '#98aeb4', fontSize: 10 }}
                 domain={props.valueKey === 'temperature_c' ? [0, 'auto'] : ['auto', 'auto']}
               />
-              <Tooltip contentStyle={{ background: '#0b1727', border: '1px solid #334155' }} />
+              <Tooltip contentStyle={{ background: '#090e11', border: '1px solid rgba(255,255,255,0.16)', borderRadius: '10px' }} />
               <Area
                 type="monotone"
                 dataKey={props.valueKey}

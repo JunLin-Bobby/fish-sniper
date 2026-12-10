@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Button } from '../../components/ui/button.tsx'
 import { usePhotoPreview } from '../hooks/usePhotoPreview.ts'
 import type { usePhotoCaptureTime } from '../hooks/usePhotoCaptureTime.ts'
 import { validatePhotoSelection } from '../lib/photoSelection.ts'
@@ -24,11 +25,11 @@ export function CatchPhotoPicker({ files, onChange, metadata, expanded, onExpand
   const photo = index === 0 ? first : second
   const hasPhoto = files.length > 0
   const addLabel = t('catchLogs.photos.addSelection')
-  const chooser = files.length < 2 && <button type="button" ref={add}
-    className={hasPhoto ? 'catch-photo-icon catch-photo-icon--add' : 'fs-button'}
+  const chooser = files.length < 2 && <Button variant={hasPhoto ? 'default' : 'secondary'} ref={add}
+    className={hasPhoto ? 'catch-photo-icon catch-photo-icon--add p-0' : undefined}
     aria-label={addLabel} onClick={() => fileInput.current?.click()}>
     <span aria-hidden="true">+</span>{!hasPhoto && addLabel}
-  </button>
+  </Button>
 
   return <section aria-label={t('catchLogs.reading.photos')} className="catch-photo-gallery">
     <input ref={fileInput} type="file" hidden multiple
@@ -51,14 +52,14 @@ export function CatchPhotoPicker({ files, onChange, metadata, expanded, onExpand
         {t(photo.status === 'error' ? 'catchLogs.photos.noPreview' : 'catchLogs.photos.preparingPreview')}
       </p>}
       controls={hasPhoto && <>
-        <button ref={remove} type="button" aria-label={t('catchLogs.photos.removeSelection')}
-          className="catch-photo-icon catch-photo-icon--remove" onClick={() => {
+        <Button ref={remove} variant="outline" aria-label={t('catchLogs.photos.removeSelection')}
+          className="catch-photo-icon catch-photo-icon--remove p-0" onClick={() => {
             const rest = files.filter((_, position) => position !== index)
             setIndex(0)
             setError(false)
             onChange(rest)
             requestAnimationFrame(() => (rest.length ? remove.current : add.current)?.focus({ preventScroll: true }))
-          }}>−</button>
+          }}>−</Button>
         {chooser}
       </>}
     />

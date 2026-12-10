@@ -1,7 +1,7 @@
 # Fieldwork：私人釣魚工作台探索稿
 
 設計日期：2026-11-02。狀態：可互動的版面提案，不是正式功能實作。
-需求依據：[04-dashboard-layout.md](../../feature-specs/04-dashboard-layout.md) 與本次產品描述。
+需求依據：[06-dashboard-layout.md](../../feature-specs/06-dashboard-layout.md) 與本次產品描述。
 2026-11-03 字體更新：中文源泉圓體、英文 Nunito Sans，搭配規則見[共用字體說明](../fonts/README.md)。
 
 ## 開啟方式

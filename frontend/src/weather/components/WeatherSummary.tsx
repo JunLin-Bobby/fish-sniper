@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import { Card } from '../../components/ui/card.tsx'
 import type { DailyWeather } from '../api/weatherTypes.ts'
 import { formatWeatherNumber, weatherPresentation } from '../lib/weatherPresentation.ts'
 
@@ -26,11 +27,11 @@ export function WeatherSummary(props: { weather: DailyWeather }) {
       <h2 className="text-sm font-semibold">{t('liveWeather.dailySummary')} · {props.weather.date}</h2>
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         {cards.map((card) => (
-          <article key={card.label} className="min-w-0 rounded-xl border border-white/10 bg-white/4 p-3">
+          <Card asChild key={card.label} className="min-w-0 rounded-xl p-3"><article>
             <p className="text-xs text-(--fs-muted)">{card.label}</p>
-            <p className="mt-2 text-lg font-bold text-slate-100 sm:text-xl">{card.value}</p>
+            <p className="mt-2 text-lg font-bold text-foreground sm:text-xl">{card.value}</p>
             <p className="mt-2 text-xs leading-relaxed text-(--fs-muted)">{card.note}</p>
-          </article>
+          </article></Card>
         ))}
       </div>
     </section>

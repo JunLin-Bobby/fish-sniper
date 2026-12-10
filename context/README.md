@@ -2,7 +2,7 @@
 
 這裡記錄產品背景、開發規則與功能規格。先讀總覽，再按任務選讀。
 內容基準為 2026-10-30；文件結構與文字於 2026-11-02 整理。
-2026-11-10 完成 v2.2 UI 遷移；實作狀態依專案概覽，實際驗證見 [迭代驗證紀錄](validation/v2.2.md)。
+2026-12-06 完成 v4 純黑極簡（`oled-crisp`）UI 迭代；實作狀態依專案概覽，實際驗證見 [v4 驗證紀錄](validation/v4.md)（歷史見 [v2.2 驗證紀錄](validation/v2.2.md)）。
 
 ## 開始閱讀
 
@@ -16,13 +16,14 @@
 | 調整模組、資料流或儲存 | [architecture-context.md](architecture-context.md) |
 | 修改程式或測試 | [code-standards.md](code-standards.md) |
 | 調整共用視覺、版面或雙語 | [ui-context.md](ui-context.md) |
-| 修改導覽、全域新增、語言或帳號入口 | [00-navbar.md](feature-specs/00-navbar.md) |
-| 修改天氣功能 | [01-weather.md](feature-specs/01-weather.md) |
-| 修改魚獲欄位或魚種 | [02-catch-logs.md](feature-specs/02-catch-logs.md) |
-| 修改照片或提交恢復 | [03-photo-submission.md](feature-specs/03-photo-submission.md) |
-| 修改儀表板或規劃釣魚地圖、裝備與 AI 介面 | [04-dashboard-layout.md](feature-specs/04-dashboard-layout.md) |
-| 規劃釣魚地圖、選點與魚獲位置 | [05-fishing-map.md](feature-specs/05-fishing-map.md) |
-| 比對本輪 UI 目標 | [v2.2 互動稿](ui-exploration/v2.2/README.md)；其他版本見 [探索入口](ui-exploration/README.md) |
+| 導入或擴充共用 UI 元件 | [01-design-system.md](feature-specs/01-design-system.md) |
+| 修改導覽、全域新增、語言或帳號入口 | [02-navbar.md](feature-specs/02-navbar.md) |
+| 修改天氣功能 | [03-weather.md](feature-specs/03-weather.md) |
+| 修改魚獲欄位或魚種 | [04-catch-logs.md](feature-specs/04-catch-logs.md) |
+| 修改照片或提交恢復 | [05-photo-submission.md](feature-specs/05-photo-submission.md) |
+| 修改儀表板或規劃釣魚地圖、裝備與 AI 介面 | [06-dashboard-layout.md](feature-specs/06-dashboard-layout.md) |
+| 規劃釣魚地圖、選點與魚獲位置 | [07-fishing-map.md](feature-specs/07-fishing-map.md) |
+| 比對本輪 UI 目標 | [v4 互動稿](ui-exploration/v4/README.md)（純黑極簡）；其他版本見 [探索入口](ui-exploration/README.md) |
 | 批量探索首頁配色 | [首頁模板與 12 組配色指南](ui-exploration/palette-study/design-generate-guide.md) |
 | 新增或改寫文件 | [documentation-standards.md](documentation-standards.md) |
 

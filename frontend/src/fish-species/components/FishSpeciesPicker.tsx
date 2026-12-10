@@ -1,10 +1,12 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Field } from '../../components/ui/field.tsx'
+import { Input } from '../../components/ui/input.tsx'
+import { Label } from '../../components/ui/label.tsx'
 import type { FishSpecies } from '../api/fishSpeciesApi.ts'
 import { useFishSpecies } from '../hooks/useFishSpecies.ts'
 import { filterFishSpecies, fishSpeciesName } from '../lib/presentation.ts'
 
-const controlClass = 'min-h-11 w-full min-w-0 rounded-lg border border-(--fs-line-control) bg-(--fs-bg) py-2 pr-22 pl-3 text-base text-(--fs-ink) focus-visible:outline focus-visible:outline-2 focus-visible:outline-(--fs-green) disabled:opacity-60'
 const buttonClass = 'absolute top-0 flex min-h-11 w-11 items-center justify-center rounded-lg text-(--fs-muted) hover:text-(--fs-ink) focus-visible:outline focus-visible:outline-2 focus-visible:outline-(--fs-green) disabled:opacity-40'
 
 // 同一欄位負責搜尋及選取官方魚種；搜尋文字不會成為提交值，也不會觸發遠端搜尋。
@@ -94,7 +96,7 @@ export function FishSpeciesPicker(props: {
   }
 
   return (
-    <div className="catch-field"
+    <Field
       onBlur={(event) => {
         // 在欄位內點擊選項不算離開；離開時只關閉選單，不暗中接受第一筆結果。
         if (!event.currentTarget.contains(event.relatedTarget)) {
@@ -103,9 +105,9 @@ export function FishSpeciesPicker(props: {
           setShowError(!props.value)
         }
       }}>
-      <label id={`${id}-label`} htmlFor={`${id}-search`}>{t('catchLogs.species')}</label>
+      <Label id={`${id}-label`} htmlFor={`${id}-search`}>{t('catchLogs.species')}</Label>
       <div className="relative min-w-0">
-        <input ref={searchRef} id={`${id}-search`} type="text" role="combobox" required
+        <Input ref={searchRef} id={`${id}-search`} type="text" role="combobox" required
           disabled={props.disabled} value={inputValue} autoComplete="off" spellCheck={false}
           aria-autocomplete="list" aria-expanded={expanded} aria-controls={expanded ? `${id}-list` : undefined}
           aria-activedescendant={active ? `${id}-option-${active.id}` : undefined}
@@ -115,7 +117,7 @@ export function FishSpeciesPicker(props: {
           onFocus={() => setOpen(true)} onClick={() => setOpen(true)} onKeyDown={handleKeyDown}
           onCompositionStart={() => { composing.current = true }}
           onCompositionEnd={() => { composing.current = false }}
-          onInvalid={() => setShowError(true)} className={controlClass} />
+          onInvalid={() => setShowError(true)} className="pe-[88px]" />
         {inputValue ? <button type="button" tabIndex={-1} disabled={props.disabled}
           aria-label={t('fishSpecies.clear')} className={`${buttonClass} right-11`}
           onMouseDown={(event) => event.preventDefault()}
@@ -129,13 +131,13 @@ export function FishSpeciesPicker(props: {
           onClick={() => { searchRef.current?.focus(); setOpen(!expanded); setActiveId(null) }}>
           <span aria-hidden="true">{expanded ? '▴' : '▾'}</span>
         </button>
-        {expanded ? <div className="absolute inset-x-0 top-full z-30 mt-1 overflow-hidden rounded-lg border border-(--fs-line-control) bg-(--fs-bg) shadow-xl">
+        {expanded ? <div className="absolute inset-x-0 top-full z-30 mt-1 overflow-hidden rounded-[10px] border border-(--fs-green-line) bg-(--fs-glass-strong) backdrop-blur-[20px] shadow-(--fs-dialog-shadow)">
           {!matches.some((item) => !item.is_unknown) ? <p role="status" className="px-3 py-3 text-sm text-(--fs-muted)">{t('fishSpecies.noMatches')}</p> : null}
           <ul id={`${id}-list`} role="listbox" aria-labelledby={`${id}-label`}
-            className="max-h-60 overflow-y-auto overscroll-contain">
+            className="max-h-60 overflow-y-auto overscroll-contain p-1">
             {matches.map((species) => <li key={species.id} id={`${id}-option-${species.id}`}
               role="option" tabIndex={-1} aria-selected={species.id === props.value}
-              className={`flex min-h-11 cursor-pointer items-center justify-between gap-2 px-3 py-3 wrap-anywhere ${species.id === activeId ? 'bg-(--fs-surface)' : 'bg-(--fs-bg)'} ${species.is_unknown ? 'sticky bottom-0 z-10 border-t border-(--fs-line)' : ''}`}
+              className={`flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-md px-3 py-2.5 wrap-anywhere ${species.id === activeId || species.id === props.value ? 'bg-(--fs-green-tint) text-(--fs-green-soft)' : 'bg-transparent'} ${species.is_unknown ? 'sticky bottom-0 z-10 border-t border-(--fs-line) bg-(--fs-surface)' : ''}`}
               onMouseDown={(event) => event.preventDefault()} onMouseEnter={() => setActiveId(species.id)}
               onClick={() => choose(species)}>
               <span>{fishSpeciesName(species, i18n.language, '')}
@@ -153,6 +155,6 @@ export function FishSpeciesPicker(props: {
         <p role="status" className="text-xs text-(--fs-muted)">{t('fishSpecies.loadFailed')}</p>
         <button type="button" disabled={props.disabled} onClick={retry} className="min-h-11 rounded-lg border border-(--fs-line-control) px-3">{t('catchLogs.retry')}</button>
       </div> : null}
-    </div>
+    </Field>
   )
 }

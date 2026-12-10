@@ -4,31 +4,63 @@
   --font-sans: "Fira Sans", ui-sans-serif, system-ui, sans-serif;
 }
 
+@theme inline {
+  --color-background: var(--fs-bg);
+  --color-foreground: var(--fs-ink);
+  --color-card: var(--fs-panel);
+  --color-card-foreground: var(--fs-ink);
+  --color-primary: var(--fs-green);
+  --color-primary-foreground: var(--fs-on-green);
+  --color-secondary: var(--fs-green-tint);
+  --color-secondary-foreground: var(--fs-green-soft);
+  --color-accent: var(--fs-surface);
+  --color-accent-foreground: var(--fs-ink);
+  --color-muted: var(--fs-surface);
+  --color-muted-foreground: var(--fs-muted);
+  --color-popover: var(--fs-surface);
+  --color-popover-foreground: var(--fs-ink);
+  --color-border: var(--fs-line);
+  --color-input: var(--fs-line-control);
+  --color-ring: var(--fs-green);
+  --color-destructive: var(--fs-danger);
+}
+
 :root {
   color-scheme: dark;
-  --fs-bg: #020617;
-  --fs-surface: #0b1424;
-  --fs-ink: #f8fafc;
-  --fs-muted: #a2b1c5;
-  --fs-faint: #64748b;
-  --fs-line: rgba(255, 255, 255, 0.13);
-  --fs-line-control: rgba(255, 255, 255, 0.25);
-  --fs-panel: rgba(7, 13, 25, 0.78);
-  --fs-green: #3dff8a;
-  --fs-green-soft: #9bffd0;
-  --fs-on-green: #031007;
-  --fs-green-tint: color-mix(in srgb, var(--fs-green) 7%, transparent);
-  --fs-green-line: color-mix(in srgb, var(--fs-green) 31%, transparent);
-  --fs-danger: #fda4af;
-  --fs-dialog-backdrop: #01040abf;
-  --fs-dialog-shadow: 0 32px 90px #0009;
-  --fs-attribution-bg: #111;
-  --fs-temperature: #ffb454;
-  --fs-cyan: #38d6ff;
-  --fs-amber: #fbbf24;
+  /* v4 純黑極簡（oled-crisp）全域配色系統：純黑底、輕毛玻璃層級、零紅橙黃紫粉 */
+  --fs-bg: #000000;
+  --fs-surface: #090e11;
+  --fs-chrome: rgba(4, 7, 9, 0.90);
+  --fs-panel: rgba(14, 20, 23, 0.72);
+  --fs-glass-strong: rgba(10, 15, 18, 0.95);
+  --fs-sub: rgba(255, 255, 255, 0.045);
+  --fs-sub-hover: rgba(255, 255, 255, 0.09);
+  --fs-blur: blur(18px);
+  --fs-ink: #f7fbfa;
+  --fs-muted: #98aeb4;
+  --fs-faint: #677d84;
+  --fs-line: rgba(255, 255, 255, 0.12);
+  --fs-line-control: rgba(255, 255, 255, 0.22);
+  --fs-green: #2ee88a;
+  --fs-green-hover: #4af59e;
+  --fs-green-soft: #9cffd2;
+  --fs-on-green: #000f08;
+  --fs-green-tint: rgba(46, 232, 138, 0.14);
+  --fs-green-tint-hover: rgba(46, 232, 138, 0.22);
+  --fs-green-line: rgba(46, 232, 138, 0.42);
+  --fs-green-glow: rgba(46, 232, 138, 0.20);
+  --fs-danger: #e2f1f4;
+  --fs-danger-bg: rgba(148, 178, 188, 0.14);
+  --fs-danger-border: rgba(176, 206, 216, 0.36);
+  --fs-dialog-backdrop: rgba(0, 0, 0, 0.80);
+  --fs-dialog-shadow: 0 28px 72px rgba(0, 0, 0, 0.88);
+  --fs-attribution-bg: rgba(5, 13, 18, 0.90);
+  --fs-temperature: #2ee88a;
+  --fs-cyan: #42d9ec;
+  --fs-cyan-soft: rgba(66, 217, 236, 0.13);
   font-family:
     "Fira Sans", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
-    sans-serif;
+    "PingFang TC", "Microsoft JhengHei", sans-serif;
 }
 
 body {
@@ -37,26 +69,26 @@ body {
   -moz-osx-font-smoothing: grayscale;
   margin: 0;
   min-width: 320px;
-  min-height: 100vh;
-  background:
-    radial-gradient(circle at 18% -5%, rgba(61, 255, 138, 0.055), transparent 34rem),
-    radial-gradient(circle at 78% 8%, rgba(56, 214, 255, 0.07), transparent 36rem),
-    radial-gradient(circle at 50% 72%, rgba(167, 139, 250, 0.025), transparent 42rem),
-    linear-gradient(180deg, #03101d 0%, var(--fs-bg) 48%, #01040a 100%);
+  min-height: 100dvh;
+  background-color: var(--fs-bg);
+  background-image:
+    radial-gradient(ellipse 50% 35% at 20% 0%, rgba(46, 232, 138, 0.07), transparent 55%),
+    linear-gradient(180deg, #000000 0%, #020506 100%);
+  background-attachment: fixed;
   color: var(--fs-ink);
   letter-spacing: 0;
+  overflow-x: clip;
 }
 
 body::before {
   position: fixed;
   inset: 0;
+  z-index: -1;
   pointer-events: none;
   content: "";
-  background-image:
-    linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.028) 1px, transparent 1px);
-  background-size: 48px 48px;
-  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.8), transparent 72%);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 900' preserveAspectRatio='none'%3E%3Cpath d='M-100 180 C 260 60, 560 320, 960 170 S 1340 240, 1560 110' fill='none' stroke='rgba(110,224,188,0.04)' stroke-width='1.2'/%3E%3Cpath d='M-100 320 C 310 210, 620 440, 1020 300 S 1340 370, 1560 250' fill='none' stroke='rgba(110,224,188,0.04)' stroke-width='1.2'/%3E%3Cpath d='M-100 470 C 290 380, 680 570, 1060 440 S 1380 510, 1560 390' fill='none' stroke='rgba(110,224,188,0.04)' stroke-width='1.2'/%3E%3Cpath d='M-100 630 C 340 530, 720 710, 1110 590 S 1400 660, 1560 550' fill='none' stroke='rgba(110,224,188,0.04)' stroke-width='1.2'/%3E%3C/svg%3E");
+  background-size: cover;
+  background-position: center;
 }
 
 button {
@@ -71,4 +103,4 @@ button {
   color: var(--fs-green-soft);
   background: var(--fs-green-tint);
 }
-:focus-visible { outline: 3px solid var(--fs-green); outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--fs-green); outline-offset: 2px; }

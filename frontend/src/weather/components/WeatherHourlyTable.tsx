@@ -1,4 +1,6 @@
 import { WorkspaceIcon } from '../../dashboard/components/DashboardNavigation.tsx'
+import { Button } from '../../components/ui/button.tsx'
+import { Table } from '../../components/ui/table.tsx'
 import { weatherIconName } from '../lib/weatherCardPresentation.ts'
 import { useId, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -58,7 +60,7 @@ export function WeatherHourlyTable(props: { weather: DailyWeather }) {
         <p className="text-xs text-(--fs-muted)">{t('liveWeather.tableScrollHint')}</p>
       </div>
       <div role="region" aria-label={t('liveWeather.hourlyTable')} tabIndex={0} className="min-w-0 overflow-x-auto rounded-xl border border-(--fs-line) focus-visible:outline focus-visible:outline-2 focus-visible:outline-(--fs-green)">
-        <table className="w-max min-w-full border-separate border-spacing-0 text-center text-sm">
+        <Table className="w-max min-w-full border-separate border-spacing-0 text-center">
           <caption className="sr-only">{t('liveWeather.hourlyTable')} · {props.weather.date} · {props.weather.timezone}</caption>
           <thead>
             <tr>
@@ -70,11 +72,11 @@ export function WeatherHourlyTable(props: { weather: DailyWeather }) {
           </thead>
           <tbody>{rows.filter((row) => !row.extra).map(renderRow)}</tbody>
           <tbody id={extraRowsId} hidden={!showExtra}>{rows.filter((row) => row.extra).map(renderRow)}</tbody>
-        </table>
+        </Table>
       </div>
-      <button type="button" aria-expanded={showExtra} aria-controls={extraRowsId} onClick={() => setShowExtra((value) => !value)} className="min-h-11 w-fit rounded-lg border border-white/15 px-3 text-sm font-medium hover:border-white/30">
+      <Button variant="outline" aria-expanded={showExtra} aria-controls={extraRowsId} onClick={() => setShowExtra((value) => !value)} className="w-fit rounded-lg px-3 text-sm font-medium">
         {t(showExtra ? 'liveWeather.fewerMetrics' : 'liveWeather.moreMetrics')}
-      </button>
+      </Button>
       <p className="text-xs leading-relaxed text-(--fs-muted)">{t(showExtra ? 'liveWeather.hourlyWindowNote' : 'liveWeather.rainWindowNote')}</p>
     </section>
   )

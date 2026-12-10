@@ -7,7 +7,7 @@
 入口：[39 款桌面／手機比較總覽](palette-lab/index.html)。各編號旁的「開啟 Demo」可直接開啟對應 HTML；驗證與範圍見 [Demo 說明](palette-lab/README.md)。
 
 用途：用同一份首頁模板，產生差異足夠明顯的配色候選，讓使用者挑選方向。這輪比較「色彩與產品氣質」，選出方向後再深化插圖、材質與動畫。
-布局依據為 [儀表板需求](../feature-specs/04-dashboard-layout.md) 與 [v1 首頁](v1/fieldwork.html)；正式功能狀態以 [專案概覽](../project-overview.md) 為準。本文件只管理探索稿，不取代正式 UI 規範。
+布局依據為 [儀表板需求](../feature-specs/06-dashboard-layout.md) 與 [v1 首頁](v1/fieldwork.html)；正式功能狀態以 [專案概覽](../project-overview.md) 為準。本文件只管理探索稿，不取代正式 UI 規範。
 
 ## 1. 設計目標與已知問題
 

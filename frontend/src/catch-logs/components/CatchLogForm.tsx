@@ -1,3 +1,10 @@
+import { Button } from '../../components/ui/button.tsx'
+import { Card } from '../../components/ui/card.tsx'
+import { Field } from '../../components/ui/field.tsx'
+import { Input } from '../../components/ui/input.tsx'
+import { Label } from '../../components/ui/label.tsx'
+import { NativeSelect } from '../../components/ui/native-select.tsx'
+import { Textarea } from '../../components/ui/textarea.tsx'
 import { useLayoutEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
@@ -8,8 +15,6 @@ import { usePhotoCaptureTime } from '../hooks/usePhotoCaptureTime.ts'
 import { CatchPhotoGallery } from './CatchPhotoGallery.tsx'
 import { CatchPhotoPicker } from './CatchPhotoPicker.tsx'
 import { CatchLocationPicker } from './CatchLocationPicker.tsx'
-
-const inputClass = 'catch-input'
 
 // 保留表單與照片狀態，位置可選填並隨魚獲一起提交。
 export function CatchLogForm(props: {
@@ -115,71 +120,77 @@ export function CatchLogForm(props: {
           : <CatchPhotoPicker files={files} onChange={setFiles} metadata={photoTime}
               expanded={props.photoExpanded} onExpand={props.onExpandPhoto} />}
         <div className="catch-sections" hidden={props.photoExpanded}>
-          <section className="catch-section">
-            <h3>{t('catchLogs.reading.fishInfo')}</h3>
-            <FishSpeciesPicker apiBaseUrl={props.apiBaseUrl} onUnauthorized={props.onUnauthorized}
-              value={speciesId} originalSpecies={props.record?.species} disabled={props.busy}
-              autoFocus={false} onChange={setSpeciesId} />
-            <div className="catch-field-pair">
-              <div className="catch-field">
-                <label htmlFor={`${id}-length`}>{t('catchLogs.length')}</label>
-                <input id={`${id}-length`} aria-invalid={invalidSize === 'length' || undefined} aria-describedby={invalidSize === 'length' ? `${id}-length-error` : undefined} type="number" inputMode="decimal" min="0" step="any" value={length} onChange={(event) => { setLength(event.target.value); setInvalidSize(null) } } className={inputClass} />
-                {invalidSize === 'length' && <p id={`${id}-length-error`} role="alert" className="text-xs text-(--fs-danger)">{t('catchLogs.positiveMeasurement')}</p>}
+          <Card asChild className="catch-section rounded-xl">
+            <section>
+              <h3>{t('catchLogs.reading.fishInfo')}</h3>
+              <FishSpeciesPicker apiBaseUrl={props.apiBaseUrl} onUnauthorized={props.onUnauthorized}
+                value={speciesId} originalSpecies={props.record?.species} disabled={props.busy}
+                autoFocus={false} onChange={setSpeciesId} />
+              <div className="catch-field-pair">
+                <Field>
+                  <Label htmlFor={`${id}-length`}>{t('catchLogs.length')}</Label>
+                  <Input id={`${id}-length`} aria-invalid={invalidSize === 'length' || undefined} aria-describedby={invalidSize === 'length' ? `${id}-length-error` : undefined} type="number" inputMode="decimal" min="0" step="any" value={length} onChange={(event) => { setLength(event.target.value); setInvalidSize(null) } } />
+                  {invalidSize === 'length' && <p id={`${id}-length-error`} role="alert" className="text-xs text-(--fs-danger)">{t('catchLogs.positiveMeasurement')}</p>}
+                </Field>
+                <Field>
+                  <Label htmlFor={`${id}-weight`}>{t('catchLogs.weight')}</Label>
+                  <Input id={`${id}-weight`} aria-invalid={invalidSize === 'weight' || undefined} aria-describedby={invalidSize === 'weight' ? `${id}-weight-error` : undefined} type="number" inputMode="decimal" min="0" step="any" value={weight} onChange={(event) => { setWeight(event.target.value); setInvalidSize(null) } } />
+                  {invalidSize === 'weight' && <p id={`${id}-weight-error`} role="alert" className="text-xs text-(--fs-danger)">{t('catchLogs.positiveMeasurement')}</p>}
+                </Field>
               </div>
-              <div className="catch-field">
-                <label htmlFor={`${id}-weight`}>{t('catchLogs.weight')}</label>
-                <input id={`${id}-weight`} aria-invalid={invalidSize === 'weight' || undefined} aria-describedby={invalidSize === 'weight' ? `${id}-weight-error` : undefined} type="number" inputMode="decimal" min="0" step="any" value={weight} onChange={(event) => { setWeight(event.target.value); setInvalidSize(null) } } className={inputClass} />
-                {invalidSize === 'weight' && <p id={`${id}-weight-error`} role="alert" className="text-xs text-(--fs-danger)">{t('catchLogs.positiveMeasurement')}</p>}
+              <div className="catch-field-pair">
+                <Field>
+                  <Label htmlFor={`${id}-date`}>{t('catchLogs.caughtDate')}</Label>
+                  <Input id={`${id}-date`} type="date" required value={caughtDate} onChange={(event) => setManualTime({ date: event.target.value, time: caughtTime })} />
+                </Field>
+                <Field>
+                  <Label htmlFor={`${id}-time`}>{t('catchLogs.caughtAt')}</Label>
+                  <Input id={`${id}-time`} type="time" required step="1" value={caughtTime} onChange={(event) => setManualTime({ date: caughtDate, time: event.target.value })} />
+                </Field>
               </div>
-            </div>
-            <div className="catch-field-pair">
-              <div className="catch-field">
-                <label htmlFor={`${id}-date`}>{t('catchLogs.caughtDate')}</label>
-                <input id={`${id}-date`} type="date" required value={caughtDate} onChange={(event) => setManualTime({ date: event.target.value, time: caughtTime })} className={inputClass} />
+              <p className="catch-meta-text">
+                {timeZone}
+                {!manualTime && photoTime.capturedAt && <span role="status"> · {t('catchLogs.photos.timeApplied')}</span>}
+              </p>
+              <dl className="catch-value">
+                <div><dt>{t('catchLogs.reading.weather')}</dt><dd>{t('catchLogs.unspecified')}</dd></div>
+              </dl>
+              <Field>
+                <Label htmlFor={`${id}-notes`}>{t('catchLogs.notes')}</Label>
+                <Textarea id={`${id}-notes`} rows={3} maxLength={2000} value={notes} onChange={(event) => setNotes(event.target.value)} />
+              </Field>
+            </section>
+          </Card>
+          <Card asChild className="catch-section catch-section--recessed rounded-xl">
+            <section>
+              <h3>{t('catchLogs.reading.methodGear')}</h3>
+              <Field>
+                <Label htmlFor={`${id}-method`}>{t('catchLogs.method')}</Label>
+                <NativeSelect id={`${id}-method`} required value={method} onChange={(event) => setMethod(event.target.value as FishingMethod | '')}>
+                  <option value="" disabled>{t('catchLogs.selectMethod')}</option>
+                  {fishingMethods.map((value) => <option key={value} value={value}>{t(`catchLogs.methods.${value}`)}</option>)}
+                </NativeSelect>
+              </Field>
+              <dl className="catch-value">
+                <div><dt>{t('catchLogs.reading.gear')}</dt><dd>{t('catchLogs.unspecified')}</dd></div>
+              </dl>
+            </section>
+          </Card>
+          <Card asChild className="catch-section rounded-xl">
+            <section>
+              <h3>{t('catchLogs.reading.map')}</h3>
+              <p className="catch-meta-text" aria-live="polite">{t(location ? 'fishingMap.locationSet' : 'fishingMap.locationUnset')}</p>
+              <div className="catch-detail-footer-actions">
+                <Button type="button" variant="outline" ref={chooseLocation} onClick={openLocation}>
+                  {t(location ? 'catchLogs.changeLocation' : 'fishingMap.choose')}
+                </Button>
+                {location && <Button type="button" variant="outline" onClick={() => {
+                  setLocationDraft(null)
+                  chooseLocation.current?.focus({ preventScroll: true })
+                }}>{t('fishingMap.clear')}</Button>}
               </div>
-              <div className="catch-field">
-                <label htmlFor={`${id}-time`}>{t('catchLogs.caughtAt')}</label>
-                <input id={`${id}-time`} type="time" required step="1" value={caughtTime} onChange={(event) => setManualTime({ date: caughtDate, time: event.target.value })} className={inputClass} />
-              </div>
-            </div>
-            <p className="catch-meta-text">
-              {timeZone}
-              {!manualTime && photoTime.capturedAt && <span role="status"> · {t('catchLogs.photos.timeApplied')}</span>}
-            </p>
-            <dl className="catch-value">
-              <div><dt>{t('catchLogs.reading.weather')}</dt><dd>{t('catchLogs.unspecified')}</dd></div>
-            </dl>
-            <div className="catch-field">
-              <label htmlFor={`${id}-notes`}>{t('catchLogs.notes')}</label>
-              <textarea id={`${id}-notes`} rows={3} maxLength={2000} value={notes} onChange={(event) => setNotes(event.target.value)} className={inputClass} />
-            </div>
-          </section>
-          <section className="catch-section catch-section--gear">
-            <h3>{t('catchLogs.reading.methodGear')}</h3>
-            <div className="catch-field">
-              <label htmlFor={`${id}-method`}>{t('catchLogs.method')}</label>
-              <select id={`${id}-method`} required value={method} onChange={(event) => setMethod(event.target.value as FishingMethod | '')} className={inputClass}>
-                <option value="" disabled>{t('catchLogs.selectMethod')}</option>
-                {fishingMethods.map((value) => <option key={value} value={value}>{t(`catchLogs.methods.${value}`)}</option>)}
-              </select>
-            </div>
-            <dl className="catch-value">
-              <div><dt>{t('catchLogs.reading.gear')}</dt><dd>{t('catchLogs.unspecified')}</dd></div>
-            </dl>
-          </section>
-          <section className="catch-section">
-            <h3>{t('catchLogs.reading.map')}</h3>
-            <p aria-live="polite">{t(location ? 'fishingMap.locationSet' : 'fishingMap.locationUnset')}</p>
-            <div className="catch-detail-footer-actions">
-              <button type="button" className="fs-button" ref={chooseLocation} onClick={openLocation}>
-                {t(location ? 'catchLogs.changeLocation' : 'fishingMap.choose')}
-              </button>
-              {location && <button type="button" className="fs-button" onClick={() => {
-                setLocationDraft(null)
-                chooseLocation.current?.focus({ preventScroll: true })
-              }}>{t('fishingMap.clear')}</button>}
-            </div>
-          </section>
+            </section>
+          </Card>
           {validationError && <p ref={errorRef} tabIndex={-1} role="alert" className="catch-detail-error">
             {t('catchLogs.invalidInput')}
           </p>}
@@ -190,10 +201,10 @@ export function CatchLogForm(props: {
       <div className="catch-detail-footer">
         {props.error && <p role="alert" className="catch-detail-error">{props.error}</p>}
         <div className="catch-detail-footer-actions">
-          <button type="button" disabled={props.busy} onClick={props.onCancel} className="fs-button">{t('catchLogs.cancel')}</button>
-          <button type="submit" form={id} disabled={props.busy || readingPhotoTime} className="fs-button primary">
+          <Button type="button" disabled={props.busy} onClick={props.onCancel} variant="outline">{t('catchLogs.cancel')}</Button>
+          <Button type="submit" form={id} disabled={props.busy || readingPhotoTime}>
             {t(props.busy ? 'catchLogs.saving' : readingPhotoTime ? 'catchLogs.photos.readingTime' : 'catchLogs.save')}
-          </button>
+          </Button>
         </div>
       </div>, props.footer)}
     {props.pickingLocation && <div className="catch-map-view" ref={mapView} tabIndex={-1}>

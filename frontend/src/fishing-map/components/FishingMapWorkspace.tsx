@@ -1,3 +1,5 @@
+import { Button } from '../../components/ui/button.tsx'
+import { Card } from '../../components/ui/card.tsx'
 import { useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { CatchLocation, MapBounds } from '../../catch-logs/api/catchLogTypes.ts'
@@ -45,11 +47,11 @@ export function FishingMapWorkspace({ apiBaseUrl, revision, target, onUnauthoriz
     })
   }
 
-  const selectedSummary = selected && <div className="fishing-map-selected" aria-live="polite">
+  const selectedSummary = selected && <Card className="fishing-map-selected rounded-[10px] bg-accent" aria-live="polite">
       <h3>{fishSpeciesName(selected.species, i18n.language, t('fishSpecies.unspecified'))}</h3>
       <time dateTime={selected.caught_at}>{formatCaughtAt(selected.caught_at, i18n.language)}</time>
-      <button type="button" className="fs-button green" onClick={() => onOpenDetail(selected.id)}>{t('v22.viewCatch')}</button>
-    </div>
+      <Button type="button" variant="secondary" onClick={() => onOpenDetail(selected.id)}>{t('v22.viewCatch')}</Button>
+    </Card>
 
   return <section className="fishing-map-workspace">
     <h1>{t('v22.nav.map')}</h1>
@@ -61,17 +63,17 @@ export function FishingMapWorkspace({ apiBaseUrl, revision, target, onUnauthoriz
           selectedId={selectedId} onViewportChange={setBounds} onSelect={choose} />
         {selectedSummary && <div ref={mobileSummary} className="map-mobile-selection">{selectedSummary}</div>}
       </div>
-      <aside className="fs-panel fishing-map-summary" aria-label={t('fishingMap.catchesInView')}>
+      <Card asChild className="panel-card fishing-map-summary"><aside aria-label={t('fishingMap.catchesInView')}>
         <h2>{t('fishingMap.catchesInView')}</h2>
         {status === 'waiting' && <p>{t('fishingMap.mapUnavailable')}</p>}
         {status === 'loading' && <p role="status">{t('fishingMap.loadingMarkers')}</p>}
         {status === 'error' && <div role="alert">
           <p>{t('fishingMap.markersFailed')}</p>
-          <button type="button" className="fs-button" onClick={retry}>{t('catchLogs.retry')}</button>
+          <Button type="button" variant="outline" onClick={retry}>{t('catchLogs.retry')}</Button>
         </div>}
         {status === 'ready' && items.length === 0 && <>
           <p>{t('fishingMap.noMarkers')}</p>
-          <button type="button" className="fs-button green" onClick={onCreate} disabled={createDisabled}>{t('catchLogs.add')}</button>
+          <Button type="button" variant="secondary" onClick={onCreate} disabled={createDisabled}>{t('catchLogs.add')}</Button>
         </>}
         {selectedSummary && <div className="map-desktop-selection">{selectedSummary}</div>}
         {summaries.length > 0 && <ul className="fishing-map-list">
@@ -82,7 +84,7 @@ export function FishingMapWorkspace({ apiBaseUrl, revision, target, onUnauthoriz
             </button>
           </li>)}
         </ul>}
-      </aside>
+      </aside></Card>
     </div>
   </section>
 }

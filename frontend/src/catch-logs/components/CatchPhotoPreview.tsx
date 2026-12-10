@@ -1,5 +1,7 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Button } from '../../components/ui/button.tsx'
+import { Maximize } from 'lucide-react'
 
 // 主框與完整檢視共用正文，返回時恢復原位置與焦點。
 export function CatchPhotoPreview({ image, ready, expanded, onExpand, placeholder, controls, empty }: {
@@ -32,22 +34,22 @@ export function CatchPhotoPreview({ image, ready, expanded, onExpand, placeholde
   return expanded ? <div className="catch-detail-full-photo" ref={full} tabIndex={-1}>
     {image}
     {placeholder}
-  </div> : <div className={empty ? 'catch-photo-frame catch-photo-frame--empty' : 'catch-photo-frame'} ref={frame} tabIndex={-1}>
-    {image && <button type="button" ref={preview} className="catch-detail-photo" disabled={!ready}
-      aria-label={t('catchLogs.reading.viewFullPhoto')} onClick={() => {
-        const body = frame.current?.closest<HTMLElement>('.dialog-content')
-        if (body) scroll.current = { body, top: body.scrollTop }
-        onExpand()
-      }}>
-      {image}
-      {ready && <span className="catch-photo-icon catch-photo-icon--expand" aria-hidden="true">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-          <path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4" />
-        </svg>
-      </span>}
-    </button>}
-    {placeholder && <div className="catch-photo-placeholder">{placeholder}</div>}
-    {controls}
+  </div> : <div className="portrait-stage-wrap">
+    <div className={empty ? 'catch-photo-frame catch-photo-frame--empty' : 'catch-photo-frame'} ref={frame} tabIndex={-1}>
+      {image && <button type="button" ref={preview} className="catch-detail-photo" disabled={!ready}
+        aria-label={t('catchLogs.reading.viewFullPhoto')} onClick={() => {
+          const body = frame.current?.closest<HTMLElement>('.dialog-content')
+          if (body) scroll.current = { body, top: body.scrollTop }
+          onExpand()
+        }}>
+        {image}
+        {ready && <span className="catch-photo-icon catch-photo-icon--expand" aria-hidden="true">
+          <Maximize size={16} />
+        </span>}
+      </button>}
+      {placeholder && <div className="catch-photo-placeholder">{placeholder}</div>}
+      {controls}
+    </div>
   </div>
 }
 
@@ -62,11 +64,11 @@ export function CatchPhotoThumbnails({ urls, selected, onSelect, disabled }: {
   if (urls.length < 2) return null
   return <div role="group" aria-label={t('catchLogs.reading.photos')} className="catch-photo-thumbnails">
     <span className="sr-only" role="status">{t('catchLogs.reading.photoCount', { number: selected + 1, total: urls.length })}</span>
-    {urls.map((url, index) => <button key={index} type="button" disabled={disabled}
+    {urls.map((url, index) => <Button key={index} variant="ghost" className="p-0" disabled={disabled}
       aria-label={t('catchLogs.photos.photoNumber', { number: index + 1 })}
       aria-pressed={index === selected} onClick={() => onSelect(index)}>
       <span aria-hidden="true">{index + 1}</span>
       {url && <img key={url} src={url} alt="" onError={event => { event.currentTarget.hidden = true }} />}
-    </button>)}
+    </Button>)}
   </div>
 }

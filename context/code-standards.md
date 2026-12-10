@@ -48,7 +48,7 @@ Ruff 設定見 `backend/pyproject.toml`：行長 100、`E/F/I` 規則、目標 `
 - 查詢、更新或 RPC 同時限制使用者與資源 ID，不能只依賴 UI、UUID 或 RLS。
 - 使用固定的 PostgREST 資料表、欄位及受驗證參數，不拼接使用者 SQL。
 - 回應沿用現有 schema 與錯誤碼；204 不解析 JSON，multipart 不手寫 boundary。
-- 修改照片流程時，遵守 [照片與提交規格](feature-specs/03-photo-submission.md)。
+- 修改照片流程時，遵守 [照片與提交規格](feature-specs/05-photo-submission.md)。
 - Log 只記錄安全的供應商名稱、狀態碼與錯誤類型。
 - 不記錄 token、secret、原始照片、EXIF、signed URL、Storage path 或敏感供應商回應。
 - `VITE_*` 會進入前端產物，不能放 secret；設定範例只用佔位值。

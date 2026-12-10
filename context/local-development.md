@@ -3,7 +3,7 @@
 ## 環境設定
 
 - 依 [後端範例](../backend/.env.example) 與 [前端範例](../frontend/.env.example) 建立各自的 `.env`，填入 Google OAuth、Supabase 與 JWT 設定。Supabase 密鑰和 JWT 簽章金鑰只放在後端。
-- 釣魚地圖的 Mapbox 公開權杖與樣式設定見 [釣魚地圖規格](feature-specs/05-fishing-map.md#底圖選型與樣式)。
+- 釣魚地圖的 Mapbox 公開權杖與樣式設定見 [釣魚地圖規格](feature-specs/07-fishing-map.md#底圖選型與樣式)。
 
 ## 資料庫 migration
 

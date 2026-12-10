@@ -14,7 +14,7 @@ export function WeatherTrendsDisclosure(props: { weather: DailyWeather }) {
   }
 
   return (
-    <details onToggle={handleToggle} className="group rounded-xl border border-white/10 bg-black/15">
+    <details onToggle={handleToggle} className="group rounded-xl border border-(--fs-line) bg-(--fs-sub)">
       <summary className="flex min-h-12 cursor-pointer list-none items-center gap-3 rounded-xl px-4 py-3 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-(--fs-green)">
         <span aria-hidden="true" className="text-(--fs-cyan)">{isOpen ? '−' : '+'}</span>
         {t('liveWeather.viewTrends')}
