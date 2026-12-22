@@ -6,6 +6,7 @@ from fastapi import Depends, HTTPException, status
 
 from app.catch_logs.photo_schemas import CatchPhotoValidationError, CatchSubmissionConflict
 from app.catch_logs.photo_service import CatchPhotoService
+from app.catch_logs.schemas import GearSetupSelectionError
 from app.catch_logs.service import CatchLogNotFoundError, CatchLogService
 from app.catch_logs.supabase_photo_repository import SupabaseCatchPhotoRepository
 from app.catch_logs.supabase_repository import SupabaseCatchLogsRepository
@@ -18,6 +19,7 @@ from app.db.errors import (
 )
 from app.fish_species.dependencies import FishSpeciesRepositoryDependency
 from app.fish_species.schemas import SpeciesSelectionError
+from app.gear.dependencies import GearRepositoryDependency
 from app.storage.client import StorageUnavailableError, SupabaseStorageClient
 
 logger = logging.getLogger(__name__)
@@ -56,13 +58,16 @@ def get_catch_log_service(
     repository: Annotated[SupabaseCatchLogsRepository, Depends(get_catch_logs_repository)],
     photos: Annotated[CatchPhotoService, Depends(get_catch_photo_service)],
     species: FishSpeciesRepositoryDependency,
+    gear: GearRepositoryDependency,
 ) -> Iterator[CatchLogService]:
     """提供 service 並統一轉換端點執行期間的業務與資料庫錯誤，不洩漏私人資料。"""
 
     try:
-        yield CatchLogService(repository, photos, species)
+        yield CatchLogService(repository, photos, species, gear)
     except SpeciesSelectionError as error:
         raise HTTPException(422, detail={"code": "invalid_species"}) from error
+    except GearSetupSelectionError as error:
+        raise HTTPException(422, detail={"code": "invalid_gear_setup"}) from error
     except CatchLogNotFoundError as error:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Catch log not found."
@@ -76,6 +81,8 @@ def get_catch_log_service(
             raise HTTPException(422, detail={"code": "missing_required_fields"}) from error
         if error.constraint_message == "catch_logs_species_not_selectable":
             raise HTTPException(422, detail={"code": "invalid_species"}) from error
+        if error.constraint_message == "catch_logs_gear_setup_not_owned":
+            raise HTTPException(422, detail={"code": "invalid_gear_setup"}) from error
         logger.warning("Catch request failed: category=database_constraint")
         raise HTTPException(503, detail="Catch logs are temporarily unavailable.") from error
     except (DatabaseUnavailableError, StorageUnavailableError) as error:

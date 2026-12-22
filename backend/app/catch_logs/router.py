@@ -17,6 +17,7 @@ from app.catch_logs.schemas import (
     CatchLogRecord,
     CatchMapPage,
     CatchMapQuery,
+    GearSetupSelectionError,
 )
 from app.catch_logs.submission_schemas import SubmissionResult
 from app.core.config import Settings, get_settings
@@ -105,6 +106,8 @@ async def create_catch_log_with_photos(
         result = await service.fail_attempt(current_user.id, submission_key, attempt_id)
         if isinstance(error, SpeciesSelectionError):
             raise HTTPException(422, detail={"code": "invalid_species"}) from error
+        if isinstance(error, GearSetupSelectionError):
+            raise HTTPException(422, detail={"code": "invalid_gear_setup"}) from error
         if isinstance(error, (ValidationError, ValueError)):
             raise HTTPException(422, detail="Invalid catch form or photos.") from error
         if isinstance(error, TimeoutError):

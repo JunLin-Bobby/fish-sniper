@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class UserRecord(BaseModel):
@@ -22,3 +22,11 @@ class CurrentUserResponse(BaseModel):
     email: str
     display_name: str | None = None
     avatar_url: str | None = None
+
+
+class UpdateCurrentUserRequest(BaseModel):
+    """更新目前登入使用者顯示名稱的請求格式。"""
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    display_name: str = Field(min_length=1, max_length=40)

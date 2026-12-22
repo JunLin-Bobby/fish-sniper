@@ -1,3 +1,4 @@
+import { Minus } from 'lucide-react'
 import { Button } from '../../components/ui/button.tsx'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -11,8 +12,6 @@ export function CatchPhotoGallery(props: {
   apiBaseUrl: string
   logId: string
   busy: boolean
-  expanded: boolean
-  onExpand: () => void
   onUnauthorized: () => void
   onApplyTime?: (caughtAt: string) => Promise<boolean>
   onDelete: (photoId: string) => Promise<boolean>
@@ -32,7 +31,6 @@ export function CatchPhotoGallery(props: {
   const failedImage = photo && failedUrls.includes(photo.url)
   const confirm = photo != null && confirmId === photo.id
   const actionsLocked = props.busy || status === 'loading'
-  const canExpand = Boolean(photo && !failedImage && !props.busy && !confirm && loadedUrl === photo.url)
 
   useEffect(() => { if (confirm) cancelRef.current?.focus() }, [confirm])
 
@@ -80,20 +78,19 @@ export function CatchPhotoGallery(props: {
   return (
     <section ref={galleryRef} tabIndex={-1} aria-label={t('catchLogs.reading.photos')} className="catch-photo-gallery">
       <CatchPhotoPreview
-        expanded={props.expanded} onExpand={props.onExpand}
-        image={image} ready={canExpand}
+        image={image}
         empty={!photo && !loading && !unavailable}
         placeholder={(!image || loading) && <>
           <p role="status">{statusText}</p>
           {unavailable && retryButton}
         </>}
-        controls={photo && <Button variant="outline" ref={deleteRef}
+        controls={photo && <Button type="button" variant="outline" ref={deleteRef}
           className="catch-photo-icon catch-photo-icon--remove p-0" disabled={actionsLocked || confirm}
           aria-label={t('catchLogs.photos.delete')}
-          onClick={() => { setError(null); setConfirmId(photo.id) }}>−</Button>}
+          onClick={() => { setError(null); setConfirmId(photo.id) }}><Minus size={14} strokeWidth={2.75} aria-hidden="true" /></Button>}
       />
 
-      <div className="catch-photo-controls" hidden={props.expanded}>
+      <div className="catch-photo-controls">
         {confirm && <div className="catch-photo-confirm">
           <p>{t(props.onApplyTime ? 'catchLogs.photos.deleteConfirm' : 'catchLogs.photos.editDeleteConfirm')}</p>
           <div className="catch-detail-footer-actions">

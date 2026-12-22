@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { HttpStatusError, NetworkRequestError, RequestTimeoutError } from '../../api/http.ts'
 import { fishSpeciesName } from '../../fish-species/lib/presentation.ts'
+import type { GearSetup } from '../../gear/api/gearTypes.ts'
 import { WorkspaceIcon } from '../../dashboard/components/DashboardNavigation.tsx'
 import { WorkspaceDialog } from '../../dashboard/components/WorkspaceDialog.tsx'
 import { deleteCatchLog, deleteCatchPhoto, updateCatchLog } from '../api/catchLogApi.ts'
@@ -29,6 +30,7 @@ export function CatchLogsWorkspace(props: {
   onModalChange?: (open: boolean) => void
   onCatchChange?: () => void
   onShowOnMap?: (id: string, location: CatchLocation) => void
+  gearSetups?: GearSetup[]
 }) {
   const { t, i18n } = useTranslation()
   const section = props.section ?? 'logs'
@@ -46,7 +48,6 @@ export function CatchLogsWorkspace(props: {
   const [revision, setRevision] = useState(0)
   const [busy, setBusy] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
-  const [photoExpanded, setPhotoExpanded] = useState(false)
   const [formFooter, setFormFooter] = useState<HTMLDivElement | null>(null)
   const [pickingLocation, setPickingLocation] = useState(false)
   const cancelDelete = useRef<HTMLButtonElement>(null)
@@ -95,7 +96,6 @@ export function CatchLogsWorkspace(props: {
   // 所有入口共用詳情狀態，切換紀錄時清除前一次的確認與錯誤。
   function openDetail(id: string) {
     setConfirmDelete(false)
-    setPhotoExpanded(false)
     setPickingLocation(false)
     setError(null)
     setView({ mode: 'detail', id })
@@ -207,7 +207,7 @@ export function CatchLogsWorkspace(props: {
     )
   }
   const source = section === 'home' ? recent : list
-  const dialogTitle = t(pickingLocation ? 'fishingMap.choose' : photoExpanded ? 'catchLogs.reading.fullPhoto'
+  const dialogTitle = t(pickingLocation ? 'fishingMap.choose'
       : view.mode === 'create' ? 'catchLogs.add'
       : view.mode === 'edit' ? 'catchLogs.edit'
       : view.mode === 'waiting' ? 'v22.progress' : 'catchLogs.details')
@@ -337,14 +337,13 @@ export function CatchLogsWorkspace(props: {
     {modal && <WorkspaceDialog
       title={dialogTitle}
       variant="catch-detail"
-      closeLabel={pickingLocation ? t('fishingMap.backToForm') : photoExpanded ? t(view.mode === 'detail' ? 'catchLogs.reading.backToDetails' : 'fishingMap.backToForm') : undefined}
+      closeLabel={pickingLocation ? t('fishingMap.backToForm') : undefined}
       contentKey={view.mode === 'detail' ? view.id : view.mode === 'edit' ? 'edit' : 'create'}
       footer={showForm ? <div ref={setFormFooter} /> : record ? detailFooter : undefined}
-      footerHidden={photoExpanded || pickingLocation}
+      footerHidden={pickingLocation}
       locked={busy || submission.phase === 'sending'}
       onClose={() => {
         if (pickingLocation) setPickingLocation(false)
-        else if (photoExpanded) setPhotoExpanded(false)
         else setView({ mode: 'closed' })
       }}
     >
@@ -358,11 +357,10 @@ export function CatchLogsWorkspace(props: {
           error={error ? t(error) : null}
           onSubmit={save}
           footer={formFooter}
-          photoExpanded={photoExpanded}
-          onExpandPhoto={() => setPhotoExpanded(true)}
           onDeletePhoto={removePhoto}
           pickingLocation={pickingLocation}
           onPickingLocationChange={setPickingLocation}
+          gearSetups={props.gearSetups}
           onCancel={() => {
             if (view.mode === 'edit') openDetail(view.record.id)
             else setView({ mode: 'closed' })
@@ -376,8 +374,6 @@ export function CatchLogsWorkspace(props: {
           onApplyPhotoTime={applyPhotoTime}
           onDeletePhoto={removePhoto}
           busy={busy || confirmDelete}
-          photoExpanded={photoExpanded}
-          onExpandPhoto={() => setPhotoExpanded(true)}
           onShowOnMap={recordLocation && props.onShowOnMap ? () => {
             props.onShowOnMap?.(record.id, recordLocation)
             setView({ mode: 'closed' })

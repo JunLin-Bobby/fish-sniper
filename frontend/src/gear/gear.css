@@ -1,0 +1,667 @@
+/* 裝備工作台四區塊版面（套裝＋釣竿＋捲線器＋路亞），對齊 v4 純黑極簡視覺 */
+
+.gear-workspace {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+
+.gear-sections-stack {
+  display: grid;
+  gap: 24px;
+  min-width: 0;
+}
+
+.gear-section {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.gear-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.gear-section-title {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.gear-section-title h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--fs-ink);
+}
+
+.gear-count-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--fs-sub);
+  border: 1px solid var(--fs-line);
+  font-size: 11.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--fs-muted);
+}
+
+.gear-add-mini {
+  min-height: 34px;
+  padding: 5px 12px;
+  border-radius: 10px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--fs-green-soft);
+  border: 1px solid var(--fs-line);
+  background: var(--fs-sub);
+  cursor: pointer;
+  transition: border-color 140ms, background-color 140ms;
+}
+
+.gear-add-mini:hover {
+  border-color: var(--fs-green-line);
+  background: var(--fs-green-tint);
+}
+
+.gear-cat-badge {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  border: 1px solid var(--fs-line);
+}
+
+.gear-svg-icon {
+  width: 15px;
+  height: 15px;
+}
+
+.gear-cat-badge.cat-rod {
+  background: var(--fs-green-tint);
+  border-color: var(--fs-green-line);
+  color: var(--fs-green);
+}
+
+.gear-cat-badge.cat-reel {
+  background: var(--fs-cyan-soft);
+  border-color: rgba(66, 217, 236, 0.32);
+  color: var(--fs-cyan);
+}
+
+.gear-cat-badge.cat-lure {
+  background: rgba(156, 255, 210, 0.12);
+  border-color: rgba(156, 255, 210, 0.28);
+  color: var(--fs-green-soft);
+}
+
+/* 區塊 1：套裝組合 */
+.gear-setups-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.gear-setup-card {
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--fs-panel);
+  border: 1px solid var(--fs-line);
+  display: grid;
+  gap: 12px;
+  align-content: start;
+  min-width: 0;
+}
+
+.gear-setup-card.is-primary {
+  border-color: var(--fs-green-line);
+  background: linear-gradient(155deg, rgba(46, 232, 138, 0.08), var(--fs-panel) 54%);
+}
+
+.gear-setup-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.gear-setup-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.gear-setup-title-wrap h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--fs-ink);
+}
+
+.gear-primary-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 21px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--fs-green-tint);
+  border: 1px solid var(--fs-green-line);
+  color: var(--fs-green-soft);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.gear-setup-edit-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  padding: 4px 9px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fs-muted);
+  cursor: pointer;
+  transition: color 140ms, background-color 140ms;
+}
+
+.gear-setup-edit-btn:hover {
+  color: var(--fs-green-soft);
+  background: var(--fs-green-tint);
+}
+
+.setup-slots-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.setup-slot-tile {
+  padding: 10px 11px;
+  border-radius: 11px;
+  background: var(--fs-sub);
+  border: 1px solid var(--fs-line);
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  min-width: 0;
+}
+
+.setup-slot-tile.is-empty {
+  border-style: dashed;
+  background: transparent;
+  opacity: 0.72;
+}
+
+.setup-slot-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.setup-slot-head .gear-cat-badge {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+}
+
+.setup-slot-head .gear-svg-icon {
+  width: 12px;
+  height: 12px;
+}
+
+.setup-slot-cat {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--fs-muted);
+}
+
+.setup-slot-model {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--fs-ink);
+  line-height: 1.3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.setup-slot-brand,
+.setup-slot-empty-label {
+  font-size: 11px;
+  color: var(--fs-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gear-setup-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--fs-line);
+}
+
+.gear-setup-stat-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.gear-stat-dot {
+  color: var(--fs-muted);
+  opacity: 0.5;
+}
+
+/* 區塊 2–4：釣竿／捲線器／路亞單品微格磚 */
+.gear-items-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.gear-item-tile {
+  padding: 13px 14px;
+  border-radius: 14px;
+  background: var(--fs-panel);
+  border: 1px solid var(--fs-line);
+  display: grid;
+  gap: 10px;
+  align-content: space-between;
+  text-align: left;
+  min-width: 0;
+  cursor: pointer;
+  transition: border-color 140ms, background-color 140ms, transform 140ms;
+}
+
+.gear-item-tile:hover {
+  border-color: var(--fs-line-control);
+  background: var(--fs-sub-hover);
+  transform: translateY(-1px);
+}
+
+.gear-tile-top {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.gear-tile-spec {
+  flex: 1;
+  min-width: 0;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--fs-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gear-tile-chev {
+  color: var(--fs-muted);
+  opacity: 0.65;
+  font-size: 16px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.gear-tile-body {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.gear-tile-model {
+  font-size: 14.5px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--fs-ink);
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gear-tile-brand {
+  font-size: 12px;
+  color: var(--fs-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gear-tile-stats {
+  display: grid;
+  gap: 2px;
+  padding-top: 6px;
+  border-top: 1px solid var(--fs-line);
+}
+
+.gear-stat-count {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fs-muted);
+}
+
+.gear-stat-count strong {
+  font-size: 14px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--fs-cyan);
+}
+
+.gear-stat-top {
+  font-size: 11px;
+  color: var(--fs-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gear-empty-tile {
+  width: 100%;
+  min-height: 62px;
+  padding: 14px;
+  border-radius: 14px;
+  border: 1px dashed var(--fs-line-control);
+  background: var(--fs-sub);
+  color: var(--fs-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 140ms, background-color 140ms, border-color 140ms;
+}
+
+.gear-empty-tile:hover {
+  color: var(--fs-green-soft);
+  border-color: var(--fs-green-line);
+  background: var(--fs-green-tint);
+}
+
+/* 彈窗表單與確認列 */
+.gear-dialog-form {
+  display: grid;
+  gap: 14px;
+}
+
+.gear-segmented {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.gear-seg-opt {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  padding: 0 12px;
+  border-radius: 10px;
+  background: var(--fs-sub);
+  border: 1px solid var(--fs-line);
+  color: var(--fs-muted);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 140ms, background-color 140ms, color 140ms;
+}
+
+.gear-seg-opt input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.gear-seg-opt:has(input:checked) {
+  border-color: var(--fs-green);
+  background: var(--fs-green-tint);
+  color: var(--fs-green-soft);
+}
+
+.gear-length-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.gear-range-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 8px;
+  align-items: center;
+}
+
+.gear-range-sep {
+  color: var(--fs-muted);
+  font-weight: 600;
+}
+
+.gear-unit-input {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.gear-unit-input input {
+  padding-right: 34px;
+}
+
+.gear-unit-suffix {
+  position: absolute;
+  right: 11px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fs-muted);
+  pointer-events: none;
+}
+
+.gear-cm-readonly {
+  min-width: 78px;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 10px;
+  background: var(--fs-cyan-soft);
+  border: 1px solid rgba(66, 217, 236, 0.28);
+  color: var(--fs-cyan);
+  font-size: 13.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  user-select: none;
+}
+
+.gear-lure-spec-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.gear-lure-len-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 74px;
+  gap: 6px;
+  align-items: center;
+}
+
+.gear-unit-select {
+  font-weight: 600;
+}
+
+.gear-primary-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--fs-sub);
+  border: 1px solid var(--fs-line);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--fs-ink);
+  cursor: pointer;
+}
+
+.gear-primary-toggle input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--fs-green);
+}
+
+.gear-dialog-error {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--fs-danger-bg);
+  border: 1px solid var(--fs-danger-border);
+  color: var(--fs-danger);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.gear-dialog-footer {
+  width: 100%;
+}
+
+.gear-dialog-footer-split {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+}
+
+.gear-dialog-confirm-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  width: 100%;
+}
+
+.gear-dialog-confirm-text {
+  font-size: 12.5px;
+  color: var(--fs-muted);
+}
+
+.gear-dialog-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.gear-dialog-actions--end {
+  justify-content: flex-end;
+  width: 100%;
+}
+
+.gear-missing-core {
+  display: grid;
+  gap: 14px;
+}
+
+.gear-missing-core p {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--fs-muted);
+  line-height: 1.5;
+}
+
+.gear-missing-core-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* 首頁主力套裝精簡卡片 */
+.home-gear-summary {
+  display: grid;
+  gap: 8px;
+}
+
+.home-gear-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.home-gear-name {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--fs-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.home-gear-parts {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--fs-muted);
+  line-height: 1.45;
+}
+
+.catch-detail-gear-parts {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--fs-muted);
+  font-weight: 400;
+}
+
+@media (max-width: 1120px) {
+  .gear-setups-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .gear-items-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 680px) {
+  .gear-items-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+  }
+  .gear-item-tile {
+    padding: 11px 12px;
+  }
+  .setup-slots-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .setup-slots-grid .setup-slot-tile:nth-child(3) {
+    grid-column: 1 / -1;
+  }
+}

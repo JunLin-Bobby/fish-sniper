@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
-export const dashboardSections = ['home', 'map', 'logs', 'gear', 'ai'] as const
+
+export const mainDashboardSections = ['home', 'map', 'logs', 'gear', 'ai'] as const
+export const dashboardSections = [...mainDashboardSections, 'settings'] as const
 export type DashboardSection = typeof dashboardSections[number]
 
 // 舊網址轉成工作區，未知 hash 使用首頁。

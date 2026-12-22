@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { dashboardSections, type DashboardSection } from '../hooks/useDashboardNavigation.ts'
+import { mainDashboardSections, type DashboardSection } from '../hooks/useDashboardNavigation.ts'
 
 // 共用線條圖示，文字提供完整的操作名稱。
 export function WorkspaceIcon({ name }: { name: string }) {
@@ -24,6 +24,8 @@ export function WorkspaceIcon({ name }: { name: string }) {
     storm: 'M6 15a4 4 0 0 1 0-8 6 6 0 0 1 11-1 4.5 4.5 0 0 1 1 9M13 13l-3 5h4l-3 5',
     unknown: 'M9 8a3 3 0 1 1 5 2c-2 1-2 2-2 4M12 18h.01',
     fish: 'M3 12c5-9 14-9 18 0-4 9-13 9-18 0Zm0 0-2-4v8ZM16 10h.1',
+    settings: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm7.4-2.1a1.5 1.5 0 0 0 .3 1.65l.05.05a1.8 1.8 0 1 1-2.55 2.55l-.05-.05a1.5 1.5 0 0 0-1.65-.3 1.5 1.5 0 0 0-.9 1.37V18.3a1.8 1.8 0 1 1-3.6 0v-.08a1.5 1.5 0 0 0-.98-1.37 1.5 1.5 0 0 0-1.65.3l-.05.05a1.8 1.8 0 1 1-2.55-2.55l.05-.05a1.5 1.5 0 0 0 .3-1.65 1.5 1.5 0 0 0-1.37-.9H5.7a1.8 1.8 0 1 1 0-3.6h.08a1.5 1.5 0 0 0 1.37-.98 1.5 1.5 0 0 0-.3-1.65l-.05-.05a1.8 1.8 0 1 1 2.55-2.55l.05.05a1.5 1.5 0 0 0 1.65.3h.07a1.5 1.5 0 0 0 .83-1.37V5.7a1.8 1.8 0 1 1 3.6 0v.08a1.5 1.5 0 0 0 .9 1.37 1.5 1.5 0 0 0 1.65-.3l.05-.05a1.8 1.8 0 1 1 2.55 2.55l-.05.05a1.5 1.5 0 0 0-.3 1.65v.07a1.5 1.5 0 0 0 1.37.83h.08a1.8 1.8 0 1 1 0 3.6h-.08a1.5 1.5 0 0 0-1.37.9Z',
+    arrowLeft: 'M19 12H5m5-5-5 5 5 5',
   }
   return <svg className="workspace-icon" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"><path d={paths[name] ?? paths.fish} /></svg>
 }
@@ -32,6 +34,6 @@ export function WorkspaceIcon({ name }: { name: string }) {
 export function DashboardNavigation({ placement, activeSection }: { placement: 'desktop' | 'mobile'; activeSection: DashboardSection }) {
   const { t } = useTranslation()
   return <nav className={`workspace-nav workspace-nav--${placement}`} aria-label={t('dashboardLayout.navigation')}>
-    {dashboardSections.map(section => <a key={section} href={`#${section}`} aria-current={activeSection === section ? 'page' : undefined}><WorkspaceIcon name={section} /><span>{t(`v22.${placement === 'mobile' ? 'short' : 'nav'}.${section}`)}</span></a>)}
+    {mainDashboardSections.map(section => <a key={section} href={`#${section}`} aria-current={activeSection === section ? 'page' : undefined}><WorkspaceIcon name={section} /><span>{t(`v22.${placement === 'mobile' ? 'short' : 'nav'}.${section}`)}</span></a>)}
   </nav>
 }

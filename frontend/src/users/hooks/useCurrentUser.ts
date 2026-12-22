@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 
 import { HttpStatusError } from '../../api/http.ts'
 import { fetchCurrentUser } from '../api/userApi.ts'
@@ -8,11 +8,16 @@ interface CurrentUserState {
   user: CurrentUser | null
   isLoading: boolean
   hasError: boolean
+  setUser: (user: CurrentUser) => void
 }
 
 // 在 dashboard 啟動時載入 /me，並在 token 失效時通知 auth session 登出。
 export function useCurrentUser(apiBaseUrl: string, onUnauthorized: () => void): CurrentUserState {
-  const [state, setState] = useState<CurrentUserState>({
+  const [state, setState] = useState<{
+    user: CurrentUser | null
+    isLoading: boolean
+    hasError: boolean
+  }>({
     user: null,
     isLoading: true,
     hasError: false,
@@ -49,5 +54,9 @@ export function useCurrentUser(apiBaseUrl: string, onUnauthorized: () => void): 
     }
   }, [apiBaseUrl, onUnauthorized])
 
-  return state
+  const setUser = useCallback((user: CurrentUser) => {
+    setState({ user, isLoading: false, hasError: false })
+  }, [])
+
+  return { ...state, setUser }
 }

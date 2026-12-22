@@ -47,6 +47,15 @@ class Settings(BaseSettings):
     catch_upload_processing_seconds: float = Field(default=30, gt=0, le=120)
     catch_cleanup_interval_seconds: int = Field(default=60, ge=0)
 
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-4-hydrogen"
+    ai_llm_timeout_seconds: float = Field(default=30.0, gt=0, le=120)
+    ai_rpm_limit: int = Field(default=60, ge=1, le=600)
+    ai_rpd_limit: int = Field(default=100, ge=1, le=10_000)
+    ai_daily_brief_ttl_seconds: int = Field(default=10_800, ge=60, le=86_400)
+    ai_max_steps: int = Field(default=4, ge=1, le=8)
+    ai_total_timeout_seconds: float = Field(default=60.0, gt=0, le=180)
+
     model_config = SettingsConfigDict(env_file=".env", extra="ignore", populate_by_name=True)
 
     @property

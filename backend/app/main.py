@@ -5,6 +5,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+from app.aiagent.router import router as aiagent_router
 from app.api.health import router as health_router
 from app.auth.router import router as auth_router
 from app.catch_logs.recovery import catch_cleanup_lifespan
@@ -12,6 +13,7 @@ from app.catch_logs.router import router as catch_logs_router
 from app.catch_logs.upload_limits import CatchUploadLimitMiddleware
 from app.core.config import get_settings
 from app.fish_species.router import router as fish_species_router
+from app.gear.router import router as gear_router
 from app.users.router import router as users_router
 from app.weather.router import router as weather_router
 
@@ -53,6 +55,8 @@ def create_app() -> FastAPI:
     app.include_router(weather_router)
     app.include_router(catch_logs_router)
     app.include_router(fish_species_router)
+    app.include_router(gear_router)
+    app.include_router(aiagent_router)
     return app
 
 

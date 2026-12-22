@@ -21,8 +21,37 @@ const rawStyle = params.get('style') || (params.get('theme') === 'light' ? 'ligh
 const mappedStyle = legacyMap[rawStyle] || rawStyle;
 const initialStyle = STYLE_PRESETS.some(s => s.id === mappedStyle) ? mappedStyle : 'dark-glass';
 
+const STORAGE_LANG_KEY = 'fishsniper.v4.language';
+const STORAGE_USERNAME_KEY = 'fishsniper.v4.username';
+
+function readInitialLanguage() {
+  try {
+    const saved = localStorage.getItem(STORAGE_LANG_KEY);
+    if (saved === 'zh' || saved === 'en') return saved;
+  } catch {
+    // Fallback to Traditional Chinese when storage is blocked
+  }
+  return 'zh';
+}
+
+function readInitialUsername() {
+  try {
+    const saved = localStorage.getItem(STORAGE_USERNAME_KEY);
+    if (saved && saved.trim()) return saved.trim().slice(0, 40);
+  } catch {
+    // Fallback to sample user
+  }
+  return 'Bobby Lin';
+}
+
+const initialLanguage = readInitialLanguage();
+const initialUsername = readInitialUsername();
+
 const state = {
-  language: params.get('lang') === 'en' ? 'en' : 'zh',
+  language: initialLanguage,
+  settingsLangDraft: initialLanguage,
+  username: initialUsername,
+  settingsUsernameDraft: initialUsername,
   style: initialStyle,
   loggedIn: true,
   view: 'home',
@@ -39,6 +68,18 @@ const state = {
   gear: 'g1',
   context: { weather: true, logs: true, map: true, gear: true },
   messages: [],
+  aiProfileMode: 'both', // 'both' | 'logs' | 'gear' | 'none' (matches 08-f-use-cases.md)
+  quotaUsed: 4,
+  quotaLimit: 100,
+  briefCache: {},
+  briefStream: null,
+  briefAdviceIndex: 0,
+  chatStreaming: null,
+  attachments: [],
+  attachDeckOpen: false,
+  attachDeckTab: 'catch', // 'catch' | 'gear'
+  attachDeckIndex: 0,
+  attachTouchRevealId: null,
 };
 
 /* Official 26 Freshwater Fish Species + "Not sure" (matching project-overview.md) */
@@ -146,27 +187,109 @@ let catches = [
     x: 68,
     y: 31,
   },
+  {
+    id: 'c4',
+    species: 'nile_tilapia',
+    method: 'pole',
+    water: 0,
+    size: '29',
+    weight: '540',
+    date: '2026-10-16',
+    time: '08:15',
+    gear: 'g3',
+    notes: '南側淺灘手竿飄落咬口，水色微濁時活性最佳。',
+    photos: ['assets/IMG_6215.png'],
+    x: 34,
+    y: 62,
+  },
+  {
+    id: 'c5',
+    species: 'culter',
+    method: 'lure',
+    water: 3,
+    size: '41',
+    weight: '620',
+    date: '2026-10-11',
+    time: '17:20',
+    gear: 'g4',
+    notes: '黃昏表層米諾快收抽停，岩壁外側連中兩尾。',
+    photos: ['assets/IMG_6243.png'],
+    x: 52,
+    y: 28,
+  },
+  {
+    id: 'c6',
+    species: 'peacock_bass',
+    method: 'lure',
+    water: 1,
+    size: '36',
+    weight: '790',
+    date: '2026-10-05',
+    time: '15:40',
+    gear: 'g1',
+    notes: '草岸轉角斜拋鉛筆，慢拖兩下後突襲追咬。',
+    photos: ['assets/IMG_6215.png'],
+    x: 64,
+    y: 48,
+  },
 ];
 
-let gears = [
-  {
-    id: 'g1',
-    name: ['Black Label 泛用槍柄', 'Black Label Casting'],
-    method: 'lure',
-    rod: '6′10″ M / Regular-Fast',
-    reel: 'SV Boost Baitcaster',
-    line: '12 lb Fluorocarbon',
-    lure: '3.5″ Soft Plastic / Texas',
-  },
-  {
-    id: 'g2',
-    name: ['草岸精細直柄組', 'Shoreline Finesse'],
-    method: 'lure',
-    rod: '6′6″ ML / Fast',
-    reel: '2500 Spinning',
-    line: 'PE #0.8 · 8 lb Leader',
-    lure: '3″ Shad / Wacky Rig',
-  },
+/* 11-fishing-gears (Option B): 3 Specialized Gear Tables (rod / reel / lure) + Composed Setups */
+const ROD_POWERS = ['XUL', 'UL', 'UL+', 'L', 'L+', 'ML', 'ML+', 'M', 'M+', 'MH', 'MH+', 'H', 'XH', 'XXH'];
+
+function computeRodLengthCm(feet, inches) {
+  if (feet === '' || feet === null || feet === undefined) return null;
+  const f = Number(feet);
+  const i = inches === '' || inches === null || inches === undefined ? 0 : Number(inches);
+  if (!Number.isFinite(f) || f < 1 || !Number.isFinite(i) || i < 0 || i > 11) return null;
+  return Math.round((f * 12 + i) * 2.54);
+}
+
+function formatGearItemSpec(item) {
+  if (item.category === 'rod') {
+    const parts = [];
+    if (item.rodType) parts.push(t(item.rodType === 'casting' ? 'gearRodCasting' : 'gearRodSpinning'));
+    if (item.lengthFeet != null) {
+      const inc = item.lengthInches ?? 0;
+      const cm = computeRodLengthCm(item.lengthFeet, inc);
+      parts.push(`${item.lengthFeet}'${inc}"${cm ? ` (${cm}cm)` : ''}`);
+    }
+    if (item.power) parts.push(item.power);
+    if (item.lureWeightMinG != null && item.lureWeightMaxG != null) {
+      parts.push(`${item.lureWeightMinG}–${item.lureWeightMaxG}g`);
+    } else if (item.lureWeightMinG != null) {
+      parts.push(`≥${item.lureWeightMinG}g`);
+    } else if (item.lureWeightMaxG != null) {
+      parts.push(`≤${item.lureWeightMaxG}g`);
+    }
+    return parts.join(' · ') || t('rod');
+  }
+  if (item.category === 'lure') {
+    const parts = [];
+    if (item.lengthValue != null && item.lengthUnit) parts.push(`${item.lengthValue} ${item.lengthUnit}`);
+    if (item.weightG != null) parts.push(`${item.weightG}g`);
+    return parts.join(' · ') || t('lure');
+  }
+  return item.spec || t('reel');
+}
+
+let gearItems = [
+  { id: 'r1', category: 'rod', name: 'EXPRIDE 265UL+', brand: 'Shimano', rodType: 'spinning', lureWeightMinG: 2, lureWeightMaxG: 10, lengthFeet: 6, lengthInches: 5, power: 'UL+' },
+  { id: 'r2', category: 'rod', name: 'BLACK LABEL 6101ML', brand: 'Daiwa', rodType: 'casting', lureWeightMinG: 3.5, lureWeightMaxG: 14, lengthFeet: 6, lengthInches: 10, power: 'ML' },
+  { id: 'r3', category: 'rod', name: 'POISON ADRENA 1610M', brand: 'Shimano', rodType: 'casting', lureWeightMinG: 7, lureWeightMaxG: 21, lengthFeet: 6, lengthInches: 10, power: 'M' },
+  { id: 'rl1', category: 'reel', name: 'VANFORD C2000S', brand: 'Shimano', spec: 'C2000S · 5.1:1' },
+  { id: 'rl2', category: 'reel', name: 'TATULA SV TW 103', brand: 'Daiwa', spec: '7.1:1 · SV Boost' },
+  { id: 'rl3', category: 'reel', name: 'STRADIC 2500SHG', brand: 'Shimano', spec: '2500SHG · 6.0:1' },
+  { id: 'l1', category: 'lure', name: 'VIB 46S', brand: 'HR VALLEY HUNTER', lengthValue: 4.6, lengthUnit: 'cm', weightG: 7 },
+  { id: 'l2', category: 'lure', name: 'YAMASENKO 4"', brand: 'Gary Yamamoto', lengthValue: 4, lengthUnit: 'in', weightG: 8.5 },
+  { id: 'l3', category: 'lure', name: 'VISION ONETEN Jr.', brand: 'Megabass', lengthValue: 9.8, lengthUnit: 'cm', weightG: 10.5 },
+  { id: 'l4', category: 'lure', name: 'CHUBBY MINNOW 38', brand: 'Jackall', lengthValue: 3.8, lengthUnit: 'cm', weightG: 2.3 },
+];
+
+let gearSetups = [
+  { id: 'g1', name: ['微物泛用組', 'Finesse All-Round'], rodId: 'r1', reelId: 'rl1', lureId: 'l1', isPrimary: true },
+  { id: 'g2', name: ['草岸黑鱸槍柄組', 'Cover Casting'], rodId: 'r2', reelId: 'rl2', lureId: 'l2', isPrimary: false },
+  { id: 'g3', name: ['遠投備用直柄組', 'Shore Spinning'], rodId: 'r3', reelId: 'rl3', lureId: '', isPrimary: false },
 ];
 
 const words = {
@@ -186,6 +309,12 @@ const words = {
     pressure: '氣壓',
     hourly: '逐時預報與趨勢',
     briefTag: 'AI 當日策略',
+    briefIdleTitle: '點擊產生今日出釣策略',
+    briefIdleText: '將結合目前地點、選定日期的天氣預報與你的附近魚獲紀錄即時推論（預設不自動消耗額度）。',
+    generateBrief: '產生今日建議',
+    regenerateBrief: '重新產生',
+    stopGen: '停止',
+    cachedLabel: '已快取',
     adviceTitle: '鎖定橋墩陰影與草岸邊緣',
     adviceDropTitle: '降壓變天，把握水面與淺場咬口',
     adviceText: '氣壓穩定微降，先從木棧道與草邊結構慢速搜尋，停頓 2–3 秒誘導攻擊。',
@@ -193,7 +322,50 @@ const words = {
     adviceEmptyTitle: '準備你的第一趟出釣紀錄',
     adviceEmptyText: '先挑一片水域查看天氣，上傳第一筆實拍魚獲後，策略將逐步對齊你的釣魚路線。',
     discuss: '進入 AI 討論',
-    basis: '依據',
+    basis: '建議依據',
+    briefSpotLabel: '建議座標',
+    briefSpotPendingName: '地名轉換待開發',
+    briefRainLabel: '降雨機率',
+    briefWindLabel: '風速',
+    briefWindowLabel: '最佳時段',
+    briefTierPrefix: '推薦程度',
+    tierLow: '低',
+    tierMedium: '中',
+    tierHigh: '高',
+    tierPeak: '極高',
+    briefAdviceSectionLabel: '特別建議 · 左右滑動切換',
+    briefRecSpeciesLabel: '推薦魚種',
+    quotaLeft: '今日剩餘',
+    clearChat: '清除對話',
+    clearChatToast: '已清空對話紀錄（當日額度維持不變）',
+    profileModeLabel: '預演資料狀態',
+    profileBoth: '魚獲＋裝備',
+    profileLogs: '只有魚獲',
+    profileGear: '只有裝備',
+    profileNone: '無資料',
+    attachBtn: '附加紀錄卡',
+    attachCatchTab: '魚獲卡',
+    attachGearTab: '裝備卡',
+    attachHint: '懸停或輕觸卡片顯示資訊 · 點中央卡附加（最多 3 張）',
+    attachTextOnly: '僅傳純文字摘要給 AI',
+    attachAddCenter: '附加中央卡片',
+    attachRemoveCenter: '取消附加',
+    attachMaxToast: '單則訊息最多附加 3 張紀錄卡',
+    attachEmptyDeck: '此資料狀態下目前沒有可附加的卡片',
+    traceRunning: 'AI 代理正在查證資料⋯',
+    traceDonePrefix: '已查證',
+    traceDoneSuffix: '項資料',
+    abortedNote: '已中止生成（未寫入對話記憶）',
+    uc1: '今天適合釣魚嗎？',
+    uc2: '我今天想用這組裝備釣魚',
+    uc3: '今天都釣不到魚，該怎麼辦？',
+    uc4: '今天適合去日月潭釣魚嗎？',
+    uc5: '今天適合釣吳郭魚嗎？',
+    uc6: '德州釣組配幾克鉛比較好？',
+    chatTempLabel: '氣溫',
+    chatRainLabel: '降雨',
+    chatWindLabel: '風速',
+    chatLureLabel: '推薦擬餌',
     recent: '最近實拍魚獲',
     allLogs: '全部紀錄',
     watersTitle: '常去水域',
@@ -211,17 +383,57 @@ const words = {
     fogAllow: '取得我的位置',
     fogSkip: '略過，手動瀏覽',
     showCatch: '開啟魚獲詳情',
-    newGear: '新增組合',
+    newGear: '組合套裝',
     edit: '編輯',
     useGear: '帶入 AI 策略',
-    rod: '釣竿', reel: '捲線器', line: '釣線', lure: '餌／釣組',
+    rod: '釣竿', reel: '捲線器', line: '釣線', lure: '路亞',
+    gearSetupsTitle: '套裝',
+    gearPrimaryTag: '主力',
+    gearAddItem: '新增',
+    gearAddRod: '新增釣竿',
+    gearAddReel: '新增捲線器',
+    gearAddLure: '新增路亞',
+    gearEditRod: '編輯釣竿',
+    gearEditReel: '編輯捲線器',
+    gearEditLure: '編輯路亞',
+    gearNewSetup: '組合套裝',
+    gearEditSetup: '編輯套裝',
+    gearSetupName: '套裝名稱',
+    gearModelName: '型號名稱',
+    gearBrand: '品牌',
+    gearSpec: '規格',
+    gearRodType: '柄型',
+    gearRodSpinning: '直柄',
+    gearRodCasting: '槍柄',
+    gearCastWeight: '可拋投克重（g）',
+    gearRodLength: '長度（呎 / 寸）',
+    gearPower: 'Power',
+    gearPowerUnset: '不指定',
+    gearLureLength: '長度',
+    gearLureWeight: '重量（g）',
+    gearRodTypeRequired: '請選擇直柄或槍柄。',
+    gearCastWeightInvalid: '可拋投克重須介於 0.1–999 g，且下限不可大於上限。',
+    gearRodLengthInvalid: '長度請輸入 1–30 呎與 0–11 寸。',
+    gearLureSpecInvalid: '路亞重量須為 0.1–999 g，長度須大於 0 且不超過 999。',
+    gearOptionalLure: '不指定路亞',
+    gearUnsetLure: '未指定',
+    gearCatchUnit: '尾',
+    gearTopPrefix: '最常釣到',
+    gearSetPrimary: '設為主力套裝',
+    gearDeleteItem: '刪除單品',
+    gearDeleteSetup: '刪除套裝',
+    gearSetupNeedMin: '套裝至少需選擇 1 支釣竿與 1 顆捲線器。',
+    gearItemInUseErr: '此單品正被套裝使用，請先更換或刪除關聯套裝：',
+    gearUnbound: '不綁定套裝',
+    gearSavedToast: '已儲存裝備設定',
+    gearDeletedToast: '已刪除裝備',
     aiTitle: 'AI 策略室',
     context: '參考資料',
     contextWeather: '當日天氣', contextLogs: '私人魚獲', contextMap: '地圖標記', contextGear: '常用裝備',
     hello: '今天目標鎖定哪片水域？',
     helloText: '告訴我你的時間與目標魚種，我們結合預報、裝備與實拍紀錄擬定路線。',
     ask1: '只有一小時怎麼打？', ask2: '這把槍柄適合什麼釣組？', ask3: '分析我最近的魚獲規律',
-    chatPlaceholder: '輸入水域、時間或目標魚種⋯',
+    chatPlaceholder: '問問今日釣況、水域或裝備…',
     send: '送出',
     newTitle: '新增魚獲', editTitle: '編輯魚獲', detailTitle: '魚獲詳情',
     uploadPhoto: '選擇照片',
@@ -263,6 +475,22 @@ const words = {
     noMatches: '沒有符合條件的魚獲',
     noMatchesText: '換個魚種關鍵字或切換時間篩選試試。',
     compareLink: '四畫面對照工作台',
+    settings: '設定',
+    settingsNavGroup: '帳號設定',
+    settingsPreferences: '偏好設定',
+    settingsBack: '返回主頁',
+    settingsProfileTitle: '個人資訊',
+    settingsEmail: 'Email',
+    settingsUsername: '使用者名稱',
+    settingsUsernamePlaceholder: '輸入顯示名稱',
+    settingsProfileSaved: '已更新使用者名稱',
+    settingsLangTitle: '語言',
+    settingsLangLabel: '介面語言',
+    settingsSave: '儲存',
+    settingsConfirmTitle: '確認變更介面語言',
+    settingsConfirmText: '變更介面語言後將重新整理頁面以套用設定。',
+    settingsConfirmBtn: '確認並重新整理',
+    settingsStorageError: '瀏覽器目前無法寫入本機儲存空間，請檢查隱私設定後再試。',
   },
   en: {
     home: 'Overview', map: 'Fishing Map', logs: 'Catch Journal', gear: 'Gear Bench', ai: 'AI Strategy',
@@ -280,6 +508,12 @@ const words = {
     pressure: 'Pressure',
     hourly: 'Hourly forecast & trends',
     briefTag: 'AI Daily Brief',
+    briefIdleTitle: 'Generate today’s fishing brief',
+    briefIdleText: 'Combines the selected spot’s forecast and your nearby catches on demand (zero quota used until clicked).',
+    generateBrief: 'Generate Brief',
+    regenerateBrief: 'Regenerate',
+    stopGen: 'Stop',
+    cachedLabel: 'Cached',
     adviceTitle: 'Target dock shade & grass edges',
     adviceDropTitle: 'Falling pressure — hit shallow cover',
     adviceText: 'Steady barometric trend. Work slow soft plastics along timber pilings and grass edges with 2–3s pauses.',
@@ -288,6 +522,49 @@ const words = {
     adviceEmptyText: 'Pick a water to check conditions, then log your first catch photo to tailor future briefs.',
     discuss: 'Plan in AI Studio',
     basis: 'Basis',
+    briefSpotLabel: 'Target Coords',
+    briefSpotPendingName: 'Reverse geocoding TBD',
+    briefRainLabel: 'Rain Chance',
+    briefWindLabel: 'Wind Speed',
+    briefWindowLabel: 'Best Window',
+    briefTierPrefix: 'Rating',
+    tierLow: 'Low',
+    tierMedium: 'Fair',
+    tierHigh: 'High',
+    tierPeak: 'Prime',
+    briefAdviceSectionLabel: 'Species Tactics · Swipe',
+    briefRecSpeciesLabel: 'Target',
+    quotaLeft: 'Quota left',
+    clearChat: 'Clear chat',
+    clearChatToast: 'Chat cleared (daily quota unchanged)',
+    profileModeLabel: 'Demo Data State',
+    profileBoth: 'Catches + Gear',
+    profileLogs: 'Catches Only',
+    profileGear: 'Gear Only',
+    profileNone: 'No Data',
+    attachBtn: 'Attach cards',
+    attachCatchTab: 'Catch Cards',
+    attachGearTab: 'Gear Cards',
+    attachHint: 'Hover or tap card for details · Click center card to attach (max 3)',
+    attachTextOnly: 'Text summary only sent to AI',
+    attachAddCenter: 'Attach Center Card',
+    attachRemoveCenter: 'Remove Attachment',
+    attachMaxToast: 'Up to 3 cards per message',
+    attachEmptyDeck: 'No cards available in this demo data state',
+    traceRunning: 'Agent verifying live data…',
+    traceDonePrefix: 'Verified',
+    traceDoneSuffix: 'sources',
+    abortedNote: 'Stopped early (not saved to memory)',
+    uc1: 'Is today good for fishing?',
+    uc2: 'I want to fish with this gear today',
+    uc3: 'Not getting any bites today, what should I adjust?',
+    uc4: 'Is Sun Moon Lake good for fishing today?',
+    uc5: 'Is today good for targeting tilapia?',
+    uc6: 'What sinker weight works best for a Texas rig?',
+    chatTempLabel: 'Temp',
+    chatRainLabel: 'Rain',
+    chatWindLabel: 'Wind',
+    chatLureLabel: 'Recommended Lures',
     recent: 'Recent Catches',
     allLogs: 'All catches',
     watersTitle: 'Pinned Waters',
@@ -305,10 +582,50 @@ const words = {
     fogAllow: 'Get my location',
     fogSkip: 'Skip, browse manually',
     showCatch: 'Open catch details',
-    newGear: 'New setup',
+    newGear: 'Build Setup',
     edit: 'Edit',
     useGear: 'Discuss in AI',
-    rod: 'Rod', reel: 'Reel', line: 'Line', lure: 'Lure / Rig',
+    rod: 'Rod', reel: 'Reel', line: 'Line', lure: 'Lure',
+    gearSetupsTitle: 'Setups',
+    gearPrimaryTag: 'Primary',
+    gearAddItem: 'Add',
+    gearAddRod: 'Add Rod',
+    gearAddReel: 'Add Reel',
+    gearAddLure: 'Add Lure',
+    gearEditRod: 'Edit Rod',
+    gearEditReel: 'Edit Reel',
+    gearEditLure: 'Edit Lure',
+    gearNewSetup: 'Build Setup',
+    gearEditSetup: 'Edit Setup',
+    gearSetupName: 'Setup Name',
+    gearModelName: 'Model Name',
+    gearBrand: 'Brand',
+    gearSpec: 'Spec',
+    gearRodType: 'Rod Type',
+    gearRodSpinning: 'Spinning',
+    gearRodCasting: 'Casting',
+    gearCastWeight: 'Casting Weight (g)',
+    gearRodLength: 'Length (ft / in)',
+    gearPower: 'Power',
+    gearPowerUnset: 'None',
+    gearLureLength: 'Length',
+    gearLureWeight: 'Weight (g)',
+    gearRodTypeRequired: 'Select Spinning or Casting.',
+    gearCastWeightInvalid: 'Casting weight must be 0.1–999 g, with min ≤ max.',
+    gearRodLengthInvalid: 'Enter 1–30 ft and 0–11 in.',
+    gearLureSpecInvalid: 'Weight must be 0.1–999 g and length between 0 and 999.',
+    gearOptionalLure: 'No lure selected',
+    gearUnsetLure: 'Optional',
+    gearCatchUnit: 'catches',
+    gearTopPrefix: 'Top',
+    gearSetPrimary: 'Set as primary setup',
+    gearDeleteItem: 'Delete Item',
+    gearDeleteSetup: 'Delete Setup',
+    gearSetupNeedMin: 'A setup requires at least 1 rod and 1 reel.',
+    gearItemInUseErr: 'Still used by setup(s). Update or delete them first: ',
+    gearUnbound: 'No setup bound',
+    gearSavedToast: 'Gear saved',
+    gearDeletedToast: 'Gear removed',
     aiTitle: 'AI Strategy Studio',
     context: 'Active Context',
     contextWeather: 'Forecast', contextLogs: 'My Catches', contextMap: 'Map Pins', contextGear: 'Gear Bench',
@@ -357,6 +674,22 @@ const words = {
     noMatches: 'No matching catches',
     noMatchesText: 'Try another species keyword or filter.',
     compareLink: 'Multi-Device Studio',
+    settings: 'Settings',
+    settingsNavGroup: 'Account Settings',
+    settingsPreferences: 'Preferences',
+    settingsBack: 'Back to dashboard',
+    settingsProfileTitle: 'Profile information',
+    settingsEmail: 'Email',
+    settingsUsername: 'Username',
+    settingsUsernamePlaceholder: 'Enter display name',
+    settingsProfileSaved: 'Username updated',
+    settingsLangTitle: 'Language',
+    settingsLangLabel: 'Interface language',
+    settingsSave: 'Save',
+    settingsConfirmTitle: 'Confirm Language Change',
+    settingsConfirmText: 'Changing the interface language will reload the page to apply your setting.',
+    settingsConfirmBtn: 'Confirm & Reload',
+    settingsStorageError: 'Unable to save to browser storage. Check privacy settings and try again.',
   },
 };
 
@@ -370,7 +703,12 @@ const ICONS = {
   plus: 'M12 5v14M5 12h14',
   minus: 'M5 12h14',
   arrow: 'M5 12h14m-5-5 5 5-5 5',
+  arrowLeft: 'M19 12H5m5-5-5 5 5 5',
   left: 'm15 6-6 6 6 6',
+  right: 'm9 6 6 6-6 6',
+  stop: 'M7 7h10v10H7Z',
+  trash: 'M5 7h14m-9 4v5m4-5v5M8 7l1-2h6l1 2m-1 0v12a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V7',
+  chevDown: 'm6 9 6 6 6-6',
   pin: 'M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 1 1 14 0ZM12 7.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5',
   lock: 'M6.5 11h11a1.5 1.5 0 0 1 1.5 1.5v7a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 19.5v-7A1.5 1.5 0 0 1 6.5 11Zm2.5 0V7.5a3 3 0 0 1 6 0V11',
   search: 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13Zm5 11.5 4.5 4.5',
@@ -382,10 +720,18 @@ const ICONS = {
   palette: 'M12 3a9 9 0 0 0 0 18h1.5a2.5 2.5 0 0 0 2-4c-.6-.8-.2-2 .8-2h2.2A3.5 3.5 0 0 0 22 11.5C22 6.8 17.5 3 12 3Zm-4 7h.01M10 6.5h.01M14.5 6.5h.01M17.5 9.5h.01',
   wind: 'M3 8.5h11a2.5 2.5 0 1 0-2.5-2.5M3 13h15a2.5 2.5 0 1 1-2.5 2.5M3 17.5h8',
   drop: 'M12 3.5C8 8.8 6 12 6 14.5a6 6 0 0 0 12 0c0-2.5-2-5.7-6-11Z',
+  clock: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16Zm0 4v4.2l2.8 1.8',
   gauge: 'M4 15a8 8 0 1 1 16 0M12 15l3.5-4.5',
   cloud: 'M7.5 18h10a3.8 3.8 0 0 0 .5-7.5A5.5 5.5 0 0 0 7.2 9.2 4.2 4.2 0 0 0 7.5 18Z',
   alert: 'M12 4 3.5 19h17ZM12 10v4m0 2.5h.01',
   expand: 'M15 4h5v5m0-5-6 6M9 20H4v-5m0 5 6-6',
+  settings: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm7.4-2.1a1.5 1.5 0 0 0 .3 1.65l.05.05a1.8 1.8 0 1 1-2.55 2.55l-.05-.05a1.5 1.5 0 0 0-1.65-.3 1.5 1.5 0 0 0-.9 1.37V18.3a1.8 1.8 0 1 1-3.6 0v-.08a1.5 1.5 0 0 0-.98-1.37 1.5 1.5 0 0 0-1.65.3l-.05.05a1.8 1.8 0 1 1-2.55-2.55l.05-.05a1.5 1.5 0 0 0 .3-1.65 1.5 1.5 0 0 0-1.37-.9H5.7a1.8 1.8 0 1 1 0-3.6h.08a1.5 1.5 0 0 0 1.37-.98 1.5 1.5 0 0 0-.3-1.65l-.05-.05a1.8 1.8 0 1 1 2.55-2.55l.05.05a1.5 1.5 0 0 0 1.65.3h.07a1.5 1.5 0 0 0 .83-1.37V5.7a1.8 1.8 0 1 1 3.6 0v.08a1.5 1.5 0 0 0 .9 1.37 1.5 1.5 0 0 0 1.65-.3l.05-.05a1.8 1.8 0 1 1 2.55 2.55l-.05.05a1.5 1.5 0 0 0-.3 1.65v.07a1.5 1.5 0 0 0 1.37.83h.08a1.8 1.8 0 1 1 0 3.6h-.08a1.5 1.5 0 0 0-1.37.9Z',
+  globe: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM3.6 9h16.8M3.6 15h16.8M12 3a13.5 13.5 0 0 1 0 18M12 3a13.5 13.5 0 0 0 0 18',
+  thermometer: 'M14 14.76V5a2 2 0 1 0-4 0v9.76a3.5 3.5 0 1 0 4 0ZM12 9v6',
+  fish: 'M3 12c4.5-7.5 13-7.5 17.5 0-4.5 7.5-13 7.5-17.5 0Zm0 0-2-4v8ZM15.5 10.5h.01',
+  rod: 'M4 20 18 4M18 4c1.5 1.2 2 3 2 5.5V14M8.5 15l2.5 2',
+  reel: 'M11 15a5 5 0 1 0 0-10 5 5 0 0 0 0 10Zm0-5h.01M11 15v5m-4 0h8m1-10 3-1.5v3',
+  lure: 'M4.5 12c3-4.5 9.5-5 14-1.5l2-1.5v6l-2-1.5C14 17 7.5 16.5 4.5 12ZM9 10.8h.01M11 15.5v3a1.5 1.5 0 0 0 3 0',
 };
 
 let toastTimer;
@@ -423,8 +769,78 @@ function visibleCatches() {
     .filter(r => !state.empty || r.id.startsWith('local-'))
     .sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
 }
+function visibleGearItems(category = null) {
+  return gearItems.filter(item => (!state.empty || item.id.startsWith('local-')) && (!category || item.category === category));
+}
+
+function resolveGearSetup(setup) {
+  const rodObj = gearItems.find(i => i.id === setup.rodId) || null;
+  const reelObj = gearItems.find(i => i.id === setup.reelId) || null;
+  const lureObj = setup.lureId ? (gearItems.find(i => i.id === setup.lureId) || null) : null;
+  return {
+    ...setup,
+    method: 'lure',
+    rodObj,
+    reelObj,
+    lureObj,
+    rod: rodObj ? rodObj.name : '—',
+    reel: reelObj ? reelObj.name : '—',
+    lure: lureObj ? lureObj.name : '',
+    line: '',
+  };
+}
+
 function visibleGears() {
-  return gears.filter(g => !state.empty || g.id.startsWith('local-'));
+  return gearSetups
+    .filter(g => !state.empty || g.id.startsWith('local-'))
+    .sort((a, b) => Number(Boolean(b.isPrimary)) - Number(Boolean(a.isPrimary)))
+    .map(resolveGearSetup);
+}
+
+function computeGearStats() {
+  const setupBuckets = new Map();
+  const itemBuckets = new Map();
+  const addHit = (map, key, speciesId) => {
+    if (!key) return;
+    let bucket = map.get(key);
+    if (!bucket) {
+      bucket = { count: 0, speciesCounts: new Map() };
+      map.set(key, bucket);
+    }
+    bucket.count += 1;
+    if (speciesId) {
+      bucket.speciesCounts.set(speciesId, (bucket.speciesCounts.get(speciesId) || 0) + 1);
+    }
+  };
+
+  const setupsById = new Map(gearSetups.map(s => [s.id, s]));
+  visibleCatches().forEach(c => {
+    if (!c.gear) return;
+    const setup = setupsById.get(c.gear);
+    if (!setup) return;
+    addHit(setupBuckets, setup.id, c.species);
+    addHit(itemBuckets, setup.rodId, c.species);
+    addHit(itemBuckets, setup.reelId, c.species);
+    if (setup.lureId) addHit(itemBuckets, setup.lureId, c.species);
+  });
+
+  const finalize = map => {
+    const out = new Map();
+    map.forEach((bucket, key) => {
+      let topSpecies = null;
+      let topCount = 0;
+      bucket.speciesCounts.forEach((cnt, sp) => {
+        if (cnt > topCount) {
+          topCount = cnt;
+          topSpecies = sp;
+        }
+      });
+      out.set(key, { count: bucket.count, topSpecies });
+    });
+    return out;
+  };
+
+  return { setups: finalize(setupBuckets), items: finalize(itemBuckets) };
 }
 function catchPosition(record) {
   if (!WATERS[record.water] || !Number.isFinite(record.x) || !Number.isFinite(record.y)) return null;
@@ -518,11 +934,16 @@ function stylePopoverHtml() {
   </div>`;
 }
 
+function userInitial() {
+  const name = (state.username || t('sampleUser')).trim();
+  return (name[0] || 'B').toUpperCase();
+}
+
 function accountMenuHtml() {
   if (!state.accountOpen) return '';
-  return `<div class="account-menu" role="menu" aria-label="${t('sampleUser')}">
+  return `<div class="account-menu" role="menu" aria-label="${esc(state.username)}">
     <div class="account-menu-head">
-      <strong>${esc(t('sampleUser'))}</strong>
+      <strong>${esc(state.username)}</strong>
       <small>${esc(t('sampleEmail'))}</small>
     </div>
     <label class="row spread" style="font-size:12px;padding:4px 2px;cursor:pointer">
@@ -530,6 +951,9 @@ function accountMenuHtml() {
       <input type="checkbox" class="switch-input" id="empty-toggle" ${state.empty ? 'checked' : ''}>
     </label>
     <a class="btn ghost" href="compare.html" style="justify-content:flex-start">${t('compareLink')}</a>
+    <button type="button" class="btn ghost account-menu-item${state.view === 'settings' ? ' is-current' : ''}" data-action="open-settings" role="menuitem">
+      ${icon('settings')}<span>${t('settings')}</span>
+    </button>
     <button type="button" class="btn caution" data-action="sign-out" role="menuitem">
       ${icon('alert')}<span>${t('signOut')}</span>
     </button>
@@ -551,10 +975,6 @@ function renderLoginScreen() {
           <span>${t('loginBtn')}</span>
         </button>
         <div class="row wrap" style="justify-content:center;margin-top:4px">
-          <div class="segmented">
-            <button type="button" data-action="set-lang" data-lang="zh" aria-pressed="${state.language === 'zh'}">繁體中文</button>
-            <button type="button" data-action="set-lang" data-lang="en" aria-pressed="${state.language === 'en'}">English</button>
-          </div>
           <button type="button" class="btn" data-action="toggle-style-popover">
             ${icon('palette')}<span>${state.language === 'zh' ? curStyle.zh : curStyle.en}</span>
           </button>
@@ -584,8 +1004,38 @@ function render() {
     <span>FishSniper</span>
   </a>`;
 
-  document.getElementById('app').innerHTML = `
-    <aside class="desktop-sidebar">
+  const isSettings = state.view === 'settings';
+  const sidebarHtml = isSettings
+    ? `<aside class="desktop-sidebar settings-sidebar">
+      <div class="sidebar-inner settings-sidebar-inner">
+        <div class="settings-sidebar-brand">${brand}</div>
+        <div class="settings-sidebar-back-wrap">
+          <button type="button" class="settings-back-nav" data-action="settings-back">
+            ${icon('arrowLeft')}<span>${t('settingsBack')}</span>
+          </button>
+        </div>
+        <nav class="settings-side-nav" aria-label="${t('settings')}">
+          <span class="settings-nav-heading">${t('settingsNavGroup')}</span>
+          <a href="#settings" class="nav-link" aria-current="page">
+            ${icon('settings')}<span>${t('settingsPreferences')}</span>
+          </a>
+        </nav>
+        <div class="sidebar-bottom">
+          <button type="button" class="btn style-pill-btn" data-action="toggle-style-popover" aria-expanded="${state.styleOpen}">
+            <span class="row">${icon('palette')}<span>${state.language === 'zh' ? curStyle.zh : curStyle.en}</span></span>
+            <span class="style-pill-dot" aria-hidden="true"></span>
+          </button>
+          <div class="sidebar-account">
+            <button type="button" class="avatar-chip" data-action="toggle-account" aria-expanded="${state.accountOpen}" aria-haspopup="menu">
+              <span class="avatar-circle" aria-hidden="true">${esc(userInitial())}</span>
+              <span>${esc(state.username)}</span>
+            </button>
+            ${accountMenuHtml()}
+          </div>
+        </div>
+      </div>
+    </aside>`
+    : `<aside class="desktop-sidebar">
       <div class="sidebar-inner">
         ${brand}
         <button type="button" class="btn primary sidebar-create" data-action="new-catch">${icon('plus')}<span>${t('record')}</span></button>
@@ -597,15 +1047,17 @@ function render() {
           </button>
           <div class="sidebar-account">
             <button type="button" class="avatar-chip" data-action="toggle-account" aria-expanded="${state.accountOpen}" aria-haspopup="menu">
-              <span class="avatar-circle" aria-hidden="true">B</span>
-              <span>${esc(t('sampleUser'))}</span>
+              <span class="avatar-circle" aria-hidden="true">${esc(userInitial())}</span>
+              <span>${esc(state.username)}</span>
             </button>
-            <button type="button" class="lang-btn" data-action="toggle-lang" aria-label="Language">${state.language === 'zh' ? 'EN' : '中'}</button>
             ${accountMenuHtml()}
           </div>
         </div>
       </div>
-    </aside>
+    </aside>`;
+
+  document.getElementById('app').innerHTML = `
+    ${sidebarHtml}
 
     <div class="workspace-shell">
       <header class="topbar">
@@ -613,10 +1065,9 @@ function render() {
           ${brand}
           <div class="top-actions">
             <button type="button" class="lang-btn" data-action="toggle-style-popover" aria-label="${t('styleMenu')}" aria-expanded="${state.styleOpen}">${icon('palette')}</button>
-            <button type="button" class="lang-btn" data-action="toggle-lang" aria-label="Language">${state.language === 'zh' ? 'EN' : '中'}</button>
             <button type="button" class="btn primary" data-action="new-catch" aria-label="${t('record')}">${icon('plus')}<span>${state.language === 'zh' ? '新增' : 'Log'}</span></button>
-            <button type="button" class="lang-btn" data-action="toggle-account" aria-label="${t('sampleUser')}" aria-expanded="${state.accountOpen}">
-              <span class="avatar-circle" style="width:28px;height:28px;font-size:12px">B</span>
+            <button type="button" class="lang-btn" data-action="toggle-account" aria-label="${esc(state.username)}" aria-expanded="${state.accountOpen}">
+              <span class="avatar-circle" style="width:28px;height:28px;font-size:12px">${esc(userInitial())}</span>
             </button>
           </div>
           ${accountMenuHtml()}
@@ -640,7 +1091,103 @@ function render() {
 }
 
 function renderPage() {
-  return ({ home: homePage, map: mapPage, logs: logsPage, gear: gearPage, ai: aiPage })[state.view]();
+  return ({ home: homePage, map: mapPage, logs: logsPage, gear: gearPage, ai: aiPage, settings: settingsPage })[state.view]();
+}
+
+/* ==========================================================================
+   WORKSPACE 6: SETTINGS (#settings)
+   Centralized Language Setting with Explicit Confirm & Reload
+   ========================================================================== */
+const LANGUAGE_OPTIONS = [
+  { id: 'zh', label: '繁體中文', code: 'zh-TW' },
+  { id: 'en', label: 'English', code: 'en' },
+];
+
+function languageOptionLabel(langId) {
+  const opt = LANGUAGE_OPTIONS.find(item => item.id === langId) || LANGUAGE_OPTIONS[0];
+  return `${opt.label} (${opt.code})`;
+}
+
+function isSettingsProfileDirty() {
+  const trimmed = state.settingsUsernameDraft.trim();
+  return Boolean(trimmed) && trimmed !== state.username;
+}
+
+function settingsPage() {
+  const isLangDirty = state.settingsLangDraft !== state.language;
+  const isProfileDirty = isSettingsProfileDirty();
+  return `<section class="settings-page" aria-labelledby="settings-heading">
+    <div class="settings-mobile-nav">
+      <button type="button" class="settings-back-nav" data-action="settings-back">
+        ${icon('arrowLeft')}<span>${t('settingsBack')}</span>
+      </button>
+      <span class="pill">${t('settingsPreferences')}</span>
+    </div>
+
+    <header class="settings-page-head">
+      <h1 id="settings-heading">${t('settingsPreferences')}</h1>
+    </header>
+
+    <section class="settings-section" aria-labelledby="settings-profile-heading">
+      <h2 id="settings-profile-heading" class="settings-section-title">${t('settingsProfileTitle')}</h2>
+      <form id="settings-profile-form" class="surface-card settings-group-card" novalidate>
+        <div class="settings-form-row">
+          <label class="settings-row-label" for="settings-email-input">${t('settingsEmail')}</label>
+          <div class="settings-row-control">
+            <div class="settings-readonly-wrap">
+              <input id="settings-email-input" type="email" value="${esc(t('sampleEmail'))}" readonly disabled>
+              <span class="settings-lock-icon" aria-hidden="true">${icon('lock')}</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="settings-form-row">
+          <label class="settings-row-label" for="settings-username-input">${t('settingsUsername')}</label>
+          <div class="settings-row-control">
+            <input id="settings-username-input" name="username" type="text" maxlength="40" value="${esc(state.settingsUsernameDraft)}" placeholder="${t('settingsUsernamePlaceholder')}" autocomplete="username">
+          </div>
+        </div>
+
+        <div class="settings-card-footer">
+          <button id="settings-profile-save" type="submit" class="btn primary settings-save-btn" ${isProfileDirty ? '' : 'disabled'}>${t('settingsSave')}</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="settings-section" aria-labelledby="settings-lang-heading">
+      <h2 id="settings-lang-heading" class="settings-section-title">${t('settingsLangTitle')}</h2>
+      <div class="surface-card settings-group-card">
+        <div class="settings-form-row">
+          <label class="settings-row-label" for="settings-lang-select">${t('settingsLangLabel')}</label>
+          <div class="settings-row-control">
+            <select id="settings-lang-select" class="settings-select">
+              ${LANGUAGE_OPTIONS.map(opt => `<option value="${opt.id}" ${state.settingsLangDraft === opt.id ? 'selected' : ''}>${esc(opt.label)} (${esc(opt.code)})</option>`).join('')}
+            </select>
+          </div>
+        </div>
+        <div class="settings-card-footer">
+          <button id="settings-lang-save" type="button" class="btn primary settings-save-btn" data-action="settings-save-prompt" ${isLangDirty ? '' : 'disabled'}>${t('settingsSave')}</button>
+        </div>
+      </div>
+    </section>
+  </section>`;
+}
+
+function openSettingsConfirmDialog() {
+  if (state.settingsLangDraft === state.language) return;
+  const body = `<div class="dialog-scroll" style="padding:18px;display:grid;gap:14px">
+    <div class="settings-confirm-diff">
+      <span class="pill">${esc(languageOptionLabel(state.language))}</span>
+      <span class="settings-confirm-arrow" aria-hidden="true">${icon('arrow')}</span>
+      <span class="pill cyan">${esc(languageOptionLabel(state.settingsLangDraft))}</span>
+    </div>
+    <p class="muted" style="font-size:14px;line-height:1.6">${t('settingsConfirmText')}</p>
+    <div id="settings-storage-error" class="form-alert" hidden>${icon('alert')}<span>${t('settingsStorageError')}</span></div>
+  </div>`;
+  const footer = `
+    <button type="button" class="btn ghost" data-action="close">${t('cancel')}</button>
+    <button type="button" class="btn primary" data-action="settings-confirm-save">${t('settingsConfirmBtn')}</button>`;
+  openDialog(t('settingsConfirmTitle'), body, footer);
 }
 
 /* ==========================================================================
@@ -701,19 +1248,8 @@ function homePage() {
         </div>
       </article>
 
-      <!-- AI Daily Tactical Brief -->
-      <article class="brief-card surface-card">
-        <div class="row spread">
-          <span class="pill">${icon('ai')}${t('briefTag')}</span>
-          <button type="button" class="text-link" data-action="basis">${t('basis')}</button>
-        </div>
-        <h2>${list.length ? t(isDrop ? 'adviceDropTitle' : 'adviceTitle') : t('adviceEmptyTitle')}</h2>
-        <p>${list.length ? t(isDrop ? 'adviceDropText' : 'adviceText') : t('adviceEmptyText')}</p>
-        <div class="brief-actions">
-          <button type="button" class="btn soft-green" data-action="discuss-advice"><span>${t('discuss')}</span>${icon('arrow')}</button>
-        </div>
-        ${crystalWatermark()}
-      </article>
+      <!-- AI Daily Tactical Brief (Click-to-Generate + SSE Streaming + Cache) -->
+      ${renderHomeBriefCard(fc)}
     </section>
 
     <section class="home-bento-bottom">
@@ -940,117 +1476,1524 @@ function catchResultsHtml() {
 /* ==========================================================================
    WORKSPACE 4: GEAR BENCH (#gear)
    ========================================================================== */
-function gearPage() {
-  return `<div class="workspace-header">
-      <h1>${t('gearTitle')}</h1>
-      <button type="button" class="btn primary" data-action="new-gear">${icon('plus')}<span>${t('newGear')}</span></button>
-    </div>
-    <div class="gear-bench">
-      ${visibleGears().map(g => `<article class="gear-card surface-card">
-        <div class="row spread">
-          <span class="pill">${methodName(g.method)}</span>
-          <button type="button" class="text-link" data-action="edit-gear" data-id="${g.id}">${t('edit')}</button>
-        </div>
-        <div class="gear-art-well">${gearArtSvg()}</div>
-        <h2 style="font-size:18px">${esc(loc(g.name))}</h2>
-        <div class="gear-spec-grid">
-          ${['rod', 'reel', 'line', 'lure'].map(k => `<div class="gear-spec-cell"><small>${t(k)}</small><strong>${esc(g[k]) || '—'}</strong></div>`).join('')}
-        </div>
-        <button type="button" class="btn soft-green" style="margin-top:auto" data-action="discuss-gear" data-id="${g.id}">
-          ${icon('ai')}<span>${t('useGear')}</span>
-        </button>
-      </article>`).join('')}
-      <button type="button" class="add-gear-card" data-action="new-gear">
-        ${icon('plus')}
-        <strong>${t('newGear')}</strong>
+/* ==========================================================================
+   WORKSPACE 4: GEAR BENCH (#gear) · 4 Sections (Setups + Rods + Reels + Lures)
+   ========================================================================== */
+function gearStatLine(stat) {
+  const count = stat?.count || 0;
+  const topLabel = stat?.topSpecies ? speciesName(stat.topSpecies) : '';
+  return `<div class="gear-tile-stats">
+    <span class="gear-stat-count"><strong>${count}</strong> ${t('gearCatchUnit')}</span>
+    ${topLabel ? `<span class="gear-stat-top">${t('gearTopPrefix')} ${esc(topLabel)}</span>` : ''}
+  </div>`;
+}
+
+function renderSetupSlotTile(category, itemObj) {
+  if (!itemObj) {
+    return `<div class="setup-slot-tile is-empty">
+      <span class="setup-slot-head">
+        <span class="gear-cat-badge cat-${category}">${icon(category)}</span>
+        <span class="setup-slot-cat">${t(category)}</span>
+      </span>
+      <span class="setup-slot-empty-label">${t('gearUnsetLure')}</span>
+    </div>`;
+  }
+  return `<div class="setup-slot-tile">
+    <span class="setup-slot-head">
+      <span class="gear-cat-badge cat-${category}">${icon(category)}</span>
+      <span class="setup-slot-cat">${t(category)}</span>
+    </span>
+    <strong class="setup-slot-model">${esc(itemObj.name)}</strong>
+    ${itemObj.brand ? `<small class="setup-slot-brand">${esc(itemObj.brand)}</small>` : ''}
+  </div>`;
+}
+
+function renderGearCategorySection(category, statsByItem) {
+  const items = visibleGearItems(category);
+  return `<section class="gear-section" aria-labelledby="gear-cat-${category}">
+    <div class="gear-section-head">
+      <div class="row" style="gap:9px">
+        <span class="gear-cat-badge cat-${category}">${icon(category)}</span>
+        <h2 id="gear-cat-${category}">${t(category)}</h2>
+        <span class="gear-count-pill">${items.length}</span>
+      </div>
+      <button type="button" class="btn ghost gear-add-mini" data-action="new-gear-item" data-category="${category}">
+        ${icon('plus')}<span>${t('gearAddItem')}</span>
       </button>
+    </div>
+
+    ${items.length
+      ? `<div class="gear-items-grid">
+          ${items.map(item => {
+            const st = statsByItem.get(item.id);
+            return `<button type="button" class="gear-item-tile" data-action="edit-gear-item" data-id="${item.id}">
+              <span class="gear-tile-top">
+                <span class="gear-cat-badge cat-${category}">${icon(category)}</span>
+                <span class="gear-tile-spec">${esc(formatGearItemSpec(item))}</span>
+                <span class="gear-tile-chev" aria-hidden="true">${icon('right')}</span>
+              </span>
+              <span class="gear-tile-body">
+                <strong class="gear-tile-model">${esc(item.name)}</strong>
+                <small class="gear-tile-brand">${esc(item.brand || '—')}</small>
+              </span>
+              ${gearStatLine(st)}
+            </button>`;
+          }).join('')}
+        </div>`
+      : `<button type="button" class="gear-empty-tile" data-action="new-gear-item" data-category="${category}">
+          ${icon('plus')}<span>${t(category === 'rod' ? 'gearAddRod' : category === 'reel' ? 'gearAddReel' : 'gearAddLure')}</span>
+        </button>`}
+  </section>`;
+}
+
+function gearPage() {
+  const setups = visibleGears();
+  const stats = computeGearStats();
+  const canBuildSetup = visibleGearItems('rod').length > 0 && visibleGearItems('reel').length > 0;
+
+  return `<div class="workspace-header">
+      <div class="row" style="gap:10px">
+        <h1>${t('gearTitle')}</h1>
+        <span class="pill">${icon('lock')}${t('private')}</span>
+      </div>
+      <button type="button" class="btn primary" data-action="new-gear-setup">${icon('plus')}<span>${t('gearNewSetup')}</span></button>
+    </div>
+
+    <div class="gear-workspace-stack">
+      <!-- Section 1: Composed Gear Setups (min Rod + Reel, optional Lure) -->
+      <section class="gear-section" aria-labelledby="gear-setups-heading">
+        <div class="gear-section-head">
+          <div class="row" style="gap:9px">
+            <h2 id="gear-setups-heading">${t('gearSetupsTitle')}</h2>
+            <span class="gear-count-pill">${setups.length}</span>
+          </div>
+        </div>
+
+        ${setups.length
+          ? `<div class="gear-setups-grid">
+              ${setups.map(s => {
+                const st = stats.setups.get(s.id);
+                const count = st?.count || 0;
+                const topLabel = st?.topSpecies ? speciesName(st.topSpecies) : '';
+                return `<article class="gear-setup-card surface-card ${s.isPrimary ? 'is-primary' : ''}">
+                  <div class="gear-setup-head">
+                    <div class="gear-setup-title-wrap">
+                      <h3>${esc(loc(s.name))}</h3>
+                      ${s.isPrimary ? `<span class="pill">${t('gearPrimaryTag')}</span>` : ''}
+                    </div>
+                    <button type="button" class="gear-setup-edit-btn" data-action="edit-gear-setup" data-id="${s.id}" aria-label="${t('gearEditSetup')}">
+                      <span>${t('edit')}</span>${icon('right')}
+                    </button>
+                  </div>
+
+                  <div class="setup-slots-grid">
+                    ${renderSetupSlotTile('rod', s.rodObj)}
+                    ${renderSetupSlotTile('reel', s.reelObj)}
+                    ${renderSetupSlotTile('lure', s.lureObj)}
+                  </div>
+
+                  <div class="gear-setup-foot">
+                    <div class="gear-setup-stat-inline">
+                      <span class="gear-stat-count"><strong>${count}</strong> ${t('gearCatchUnit')}</span>
+                      ${topLabel ? `<span class="gear-stat-dot" aria-hidden="true">·</span><span class="gear-stat-top">${t('gearTopPrefix')} ${esc(topLabel)}</span>` : ''}
+                    </div>
+                    <button type="button" class="text-link gear-ai-link" data-action="discuss-gear" data-id="${s.id}">
+                      ${icon('ai')}<span>${t('useGear')}</span>
+                    </button>
+                  </div>
+                </article>`;
+              }).join('')}
+            </div>`
+          : `<button type="button" class="gear-empty-tile" data-action="new-gear-setup">
+              ${icon('plus')}<span>${canBuildSetup ? t('gearNewSetup') : t('gearSetupNeedMin')}</span>
+            </button>`}
+      </section>
+
+      <!-- Sections 2, 3, 4: Independent Rod / Reel / Lure Inventory -->
+      ${renderGearCategorySection('rod', stats.items)}
+      ${renderGearCategorySection('reel', stats.items)}
+      ${renderGearCategorySection('lure', stats.items)}
     </div>`;
 }
 
 /* ==========================================================================
-   WORKSPACE 5: AI STRATEGY STUDIO (#ai)
+   WORKSPACE 5: AI STRATEGY STUDIO (#ai) + DASHBOARD BRIEF ENGINE
    ========================================================================== */
+function aiEffectiveProfile() {
+  if (state.empty) return 'none';
+  return state.aiProfileMode || 'both';
+}
+
+function aiHasLogs() {
+  const mode = aiEffectiveProfile();
+  return (mode === 'both' || mode === 'logs') && visibleCatches().length > 0;
+}
+
+function aiHasGear() {
+  const mode = aiEffectiveProfile();
+  return (mode === 'both' || mode === 'gear') && visibleGears().length > 0;
+}
+
+function briefCacheKey() {
+  return `${state.water}:${state.dayIndex}:${state.language}:${aiEffectiveProfile()}`;
+}
+
+function activeHomeBrief() {
+  const key = briefCacheKey();
+  if (state.briefStream && state.briefStream.key === key) {
+    return { mode: 'streaming', data: state.briefStream };
+  }
+  if (state.briefCache[key]) {
+    return { mode: 'ready', data: state.briefCache[key] };
+  }
+  return { mode: 'idle', data: null };
+}
+
+function computeBriefStructured(fc) {
+  const isZh = state.language === 'zh';
+  const hasLogs = aiHasLogs();
+  const list = visibleCatches();
+  const waterObj = WATERS[state.water] || WATERS[0];
+
+  // Demo heuristic for 4-tier rating (final scoring criteria & prompt to be refined in backend)
+  let tier = 'high';
+  let bars = 3;
+  if (fc.rain <= 15 && fc.wind <= 2.2) {
+    tier = 'peak';
+    bars = 4;
+  } else if (fc.rain <= 30 && fc.wind <= 2.8) {
+    tier = 'high';
+    bars = 3;
+  } else if (fc.rain <= 50 && fc.wind <= 3.8) {
+    tier = 'medium';
+    bars = 2;
+  } else {
+    tier = 'low';
+    bars = 1;
+  }
+
+  const tierLabel = t(
+    tier === 'peak' ? 'tierPeak'
+      : tier === 'high' ? 'tierHigh'
+      : tier === 'medium' ? 'tierMedium'
+      : 'tierLow'
+  );
+
+  const rainNote = fc.rain <= 20
+    ? (isZh ? '不太會下' : 'Dry & clear')
+    : fc.rain <= 45
+    ? (isZh ? '偶有短暫雨' : 'Brief showers')
+    : (isZh ? '降雨偏高' : 'Rain likely');
+
+  const windNote = fc.wind <= 2.2
+    ? (isZh ? `${fc.dirZh} · 風順` : `${fc.dirEn} · Smooth`)
+    : fc.wind <= 3.6
+    ? (isZh ? `${fc.dirZh} · 微阻` : `${fc.dirEn} · Breezy`)
+    : (isZh ? `${fc.dirZh} · 偏強` : `${fc.dirEn} · Gusty`);
+
+  const morningRain = fc.hourlyR?.[0] ?? fc.rain;
+  const eveningRain = fc.hourlyR?.[5] ?? fc.rain;
+  const preferEvening = morningRain > eveningRain + 10;
+  const bestWindow = preferEvening ? '15:30–17:40' : '06:00–08:30';
+  const windowSub = preferEvening
+    ? (isZh ? '雨勢趨緩窗口' : 'Clearing window')
+    : (isZh ? '次佳 16:00–17:40' : 'Alt 16:00–17:40');
+
+  const catchBadge = hasLogs
+    ? (isZh ? `參考 ${list.length} 筆魚獲` : `${list.length} catches`)
+    : (isZh ? '僅依氣象推論' : 'Forecast only');
+
+  return {
+    tier,
+    bars,
+    tierLabel,
+    coords: waterObj.coords,
+    catchBadge,
+    rainValue: `${fc.rain}%`,
+    rainNote,
+    windValue: `${fc.wind} m/s`,
+    windNote,
+    bestWindow,
+    windowSub,
+  };
+}
+
+function renderBriefStructuredBlocks(m) {
+  const barsHtml = [1, 2, 3, 4]
+    .map(n => `<i class="${n <= m.bars ? 'lit' : ''}"></i>`)
+    .join('');
+
+  return `<div class="brief-hero-strip">
+      <div class="brief-spot-block">
+        <span class="brief-spot-icon">${icon('pin')}</span>
+        <div class="brief-spot-copy">
+          <div class="brief-spot-label-row">
+            <span class="brief-spot-label">${t('briefSpotLabel')}</span>
+            <span class="brief-spot-tag">${esc(m.catchBadge)}</span>
+          </div>
+          <strong class="brief-spot-coords">${esc(m.coords)}</strong>
+          <span class="brief-spot-sub">${t('briefSpotPendingName')}</span>
+        </div>
+      </div>
+      <div class="brief-tier-badge" data-tier="${m.tier}" aria-label="${t('briefTierPrefix')} ${esc(m.tierLabel)}">
+        <span class="brief-tier-bars" aria-hidden="true">${barsHtml}</span>
+        <span class="brief-tier-text">
+          <small>${t('briefTierPrefix')}</small>
+          <strong>${esc(m.tierLabel)}</strong>
+        </span>
+      </div>
+    </div>
+
+    <div class="brief-metrics-grid">
+      <div class="brief-kpi-tile">
+        <span class="brief-kpi-label">${icon('drop')}${t('briefRainLabel')}</span>
+        <strong class="brief-kpi-value">${esc(m.rainValue)}</strong>
+        <span class="brief-kpi-sub">${esc(m.rainNote)}</span>
+      </div>
+      <div class="brief-kpi-tile">
+        <span class="brief-kpi-label">${icon('wind')}${t('briefWindLabel')}</span>
+        <strong class="brief-kpi-value">${esc(m.windValue)}</strong>
+        <span class="brief-kpi-sub">${esc(m.windNote)}</span>
+      </div>
+      <div class="brief-kpi-tile is-window">
+        <div>
+          <span class="brief-kpi-label">${icon('clock')}${t('briefWindowLabel')}</span>
+          <strong class="brief-kpi-value">${esc(m.bestWindow)}</strong>
+        </div>
+        <span class="brief-kpi-sub">${esc(m.windowSub)}</span>
+      </div>
+    </div>`;
+}
+
+function buildBriefSpeciesAdvice(fc, structured) {
+  const isZh = state.language === 'zh';
+  const hasLogs = aiHasLogs();
+  const isDrop = fc.pressure <= 1010;
+  const list = visibleCatches();
+
+  if (structured.tier === 'low') {
+    return [
+      {
+        species: speciesName('largemouth_bass'),
+        tag: isZh ? (hasLogs ? '個人紀錄 · 保守作釣' : '氣象適配 · 保守作釣') : 'Cautious plan',
+        advice: isZh
+          ? `降雨偏高且風勢較強（${fc.pressure} hPa），黑鱸多退守背風深坎與橋墩下方；若要短時間試拋請改用偏重德州釣組貼底慢拖，遇雷雨請直接撤離。`
+          : `Heavy rain and gusts (${fc.pressure} hPa) push bass to wind-sheltered drops—use a heavier Texas rig slowly along cover and leave immediately if lightning approaches.`,
+      },
+      {
+        species: speciesName('nile_tilapia'),
+        tag: isZh ? '近岸避風備案' : 'Sheltered backup',
+        advice: isZh
+          ? `若開闊面風浪過大，可改找背風涵洞或緩流淺灣以手竿輕鉛作釣吳郭魚（台灣鯛），避開直接迎風拋投。`
+          : `If open water is too rough, target tilapia in wind-sheltered pockets or slack backwaters with a short pole rig.`,
+      },
+    ];
+  }
+
+  // Pick up to 2 distinct species prioritizing the user's logged catches near this coordinate
+  const loggedSpecies = hasLogs
+    ? [...new Set(list.map(c => c.species).filter(Boolean))].slice(0, 2)
+    : [];
+  const primaryId = loggedSpecies[0] || 'largemouth_bass';
+  const secondaryId = loggedSpecies[1] || (primaryId === 'striped_snakehead' ? 'nile_tilapia' : 'striped_snakehead');
+
+  const adviceBySpecies = {
+    largemouth_bass: {
+      tagZh: hasLogs ? '個人紀錄 · 路亞主攻' : '氣象適配 · 路亞主攻',
+      tagEn: hasLogs ? 'Your logs · Lure' : 'Forecast fit · Lure',
+      zh: `優先於 ${structured.bestWindow} 用 3.5″ 軟蟲慢拖木棧陰影與結構邊緣，停頓 2 秒誘咬；${isDrop ? '氣壓下滑期魚群上浮意願高，可切換米諾快抽搜中上層。' : '若水面出現追餌再改換米諾加快節奏。'}`,
+      en: `Target shaded dock pilings during ${structured.bestWindow} with a 3.5″ soft plastic and 2s pauses; ${isDrop ? 'falling pressure favors faster jerkbait retrieves higher in the column.' : 'switch to a jerkbait if baitfish bust the surface.'}`,
+    },
+    striped_snakehead: {
+      tagZh: hasLogs ? '個人紀錄 · 草岸結構' : '氣象適配 · 草岸結構',
+      tagEn: hasLogs ? 'Your logs · Grass edge' : 'Forecast fit · Cover',
+      zh: `微風適合搜索倒木與水草交界淺場，先以雷蛙或水面系沿草緣慢拖停頓製造水花；若只追不咬再改用無鉛軟蟲沉降補槍。`,
+      en: `Work frog or topwater baits slowly along grass edges and fallen timber; follow up missed strikes with a weightless soft plastic.`,
+    },
+    nile_tilapia: {
+      tagZh: hasLogs ? '個人紀錄 · 淺灘回溫' : '氣象適配 · 淺灘回溫',
+      tagEn: hasLogs ? 'Your logs · Shallow flats' : 'Forecast fit · Flats',
+      zh: `上午 08:00 後淺灘曬暖咬口最穩，優先選背風泥底或草邊以手竿細子線輕鉛飄落，保持餌料自然下沉節奏。`,
+      en: `Focus on sun-warmed shallow flats after 08:00 using light leader and slow-falling pole presentations along wind-sheltered banks.`,
+    },
+    culter: {
+      tagZh: hasLogs ? '個人紀錄 · 晨昏追餌' : '氣象適配 · 晨昏追餌',
+      tagEn: hasLogs ? 'Your logs · Dawn/dusk' : 'Forecast fit · Dawn/dusk',
+      zh: `於 ${structured.bestWindow} 鎖定岩壁外側與迎風入水口，使用輕量亮片或細長米諾中上層快收抽停誘發追咬。`,
+      en: `Cast slim minnows or light spoons along rocky ledges and inflows during ${structured.bestWindow} with brisk twitch-pause retrieves.`,
+    },
+  };
+
+  return [primaryId, secondaryId].slice(0, 2).map(spId => {
+    const tpl = adviceBySpecies[spId] || adviceBySpecies.largemouth_bass;
+    return {
+      species: speciesName(spId),
+      tag: isZh ? tpl.tagZh : tpl.tagEn,
+      advice: isZh ? tpl.zh : tpl.en,
+    };
+  });
+}
+
+function renderBriefAdviceCarousel(items, activeIdx = 0, { streaming = false, streamText = '' } = {}) {
+  const capped = (items || []).slice(0, 2);
+  const count = capped.length;
+  const idx = count ? ((activeIdx % count) + count) % count : 0;
+
+  if (streaming) {
+    const first = capped[0];
+    return `<div class="brief-advice-box" id="home-brief-advice">
+      <div class="brief-advice-head">
+        <span class="brief-advice-title">${t('briefAdviceSectionLabel')}</span>
+      </div>
+      ${first ? `<div class="brief-species-row">
+        <span class="brief-species-badge">${t('briefRecSpeciesLabel')}</span>
+        <strong class="brief-species-name">${esc(first.species)}</strong>
+        <span class="brief-species-meta">${esc(first.tag)}</span>
+      </div>` : ''}
+      <p class="brief-stream-body" id="home-brief-text">${esc(streamText)}<span class="stream-cursor" aria-hidden="true"></span></p>
+    </div>`;
+  }
+
+  return `<div class="brief-advice-box" id="home-brief-advice">
+    <div class="brief-advice-head">
+      <span class="brief-advice-title">${t('briefAdviceSectionLabel')}</span>
+      ${count > 1 ? `<div class="brief-advice-nav">
+        <button type="button" class="brief-advice-arrow" data-action="brief-advice-prev" aria-label="Previous species">${icon('left')}</button>
+        <div class="brief-advice-dots" role="tablist" aria-label="Recommended species">
+          ${capped.map((item, i) => `<button type="button" class="brief-advice-dot ${i === idx ? 'active' : ''}" data-action="brief-advice-dot" data-index="${i}" role="tab" aria-selected="${i === idx}" aria-label="${esc(item.species)}"></button>`).join('')}
+        </div>
+        <button type="button" class="brief-advice-arrow" data-action="brief-advice-next" aria-label="Next species">${icon('right')}</button>
+      </div>` : ''}
+    </div>
+    <div class="brief-advice-viewport" id="home-brief-advice-viewport">
+      <div class="brief-advice-track" id="home-brief-advice-track" style="transform:translateX(-${idx * 100}%)">
+        ${capped.map(item => `<div class="brief-advice-slide">
+          <div class="brief-species-row">
+            <span class="brief-species-badge">${t('briefRecSpeciesLabel')}</span>
+            <strong class="brief-species-name">${esc(item.species)}</strong>
+            <span class="brief-species-meta">${esc(item.tag)}</span>
+          </div>
+          <p class="brief-stream-body">${esc(item.advice)}</p>
+        </div>`).join('')}
+      </div>
+    </div>
+  </div>`;
+}
+
+function setBriefAdviceIndex(nextIdx) {
+  const brief = activeHomeBrief();
+  if (brief.mode !== 'ready') return;
+  const count = (brief.data?.speciesAdvice || []).length;
+  if (count <= 1) return;
+  const resolved = ((nextIdx % count) + count) % count;
+  state.briefAdviceIndex = resolved;
+
+  const track = document.getElementById('home-brief-advice-track');
+  if (track) {
+    track.style.transform = `translateX(-${resolved * 100}%)`;
+  }
+  const dots = document.querySelectorAll('#home-brief-advice .brief-advice-dot');
+  dots.forEach((dot, i) => {
+    const active = i === resolved;
+    dot.classList.toggle('active', active);
+    dot.setAttribute('aria-selected', String(active));
+  });
+}
+
+function renderHomeBriefCard(fc) {
+  const brief = activeHomeBrief();
+  const isZh = state.language === 'zh';
+  const waterObj = WATERS[state.water] || WATERS[0];
+
+  if (brief.mode === 'streaming') {
+    const s = brief.data;
+    return `<article class="brief-card surface-card" id="home-brief-card">
+      <div class="brief-head-row">
+        <span class="pill">${icon('ai')}${t('briefTag')}</span>
+        <button type="button" class="text-link" data-action="basis">${t('basis')}</button>
+      </div>
+      <div class="brief-trace-strip" id="home-brief-traces">
+        ${s.steps.map(st => `<span class="pill"><span class="trace-dot ${st.status}"></span>${esc(st.label)}</span>`).join('')}
+      </div>
+      <div id="home-brief-structured">${s.structured ? renderBriefStructuredBlocks(s.structured) : ''}</div>
+      <div id="home-brief-advice-slot">${renderBriefAdviceCarousel(s.speciesAdvice || [], 0, { streaming: true, streamText: s.text })}</div>
+      <div class="brief-actions">
+        <button type="button" class="btn" data-action="stop-brief">${icon('stop')}<span>${t('stopGen')}</span></button>
+      </div>
+      ${crystalWatermark()}
+    </article>`;
+  }
+
+  if (brief.mode === 'ready') {
+    const d = brief.data;
+    const adviceItems = d.speciesAdvice || [{ species: speciesName('largemouth_bass'), tag: '', advice: d.text }];
+    return `<article class="brief-card surface-card" id="home-brief-card">
+      <div class="brief-head-row">
+        <div class="row" style="gap:6px">
+          <span class="pill">${icon('ai')}${t('briefTag')}</span>
+          ${d.cached ? `<span class="brief-cached-pill">${icon('check')}${t('cachedLabel')}</span>` : ''}
+        </div>
+        <button type="button" class="text-link" data-action="basis">${t('basis')}</button>
+      </div>
+      ${renderBriefStructuredBlocks(d.structured)}
+      ${renderBriefAdviceCarousel(adviceItems, state.briefAdviceIndex)}
+      <div class="brief-meta-row">
+        <span class="muted" style="font-size:11px">${fc.date} · ${isZh ? `已查證 ${d.steps.length} 項` : `${d.steps.length} sources`}</span>
+        <div class="brief-actions">
+          <button type="button" class="btn" data-action="regenerate-brief">${icon('reset')}<span>${t('regenerateBrief')}</span></button>
+          <button type="button" class="btn soft-green" data-action="discuss-advice"><span>${t('discuss')}</span>${icon('arrow')}</button>
+        </div>
+      </div>
+      ${crystalWatermark()}
+    </article>`;
+  }
+
+  return `<article class="brief-card surface-card" id="home-brief-card">
+    <div class="brief-head-row">
+      <span class="pill">${icon('ai')}${t('briefTag')}</span>
+      <button type="button" class="text-link" data-action="basis">${t('basis')}</button>
+    </div>
+    <div class="brief-spot-copy">
+      <h2 style="font-size:17px">${t('briefIdleTitle')}</h2>
+      <p class="brief-idle-copy">${t('briefIdleText')}</p>
+    </div>
+    <div class="brief-idle-preview" aria-hidden="true">
+      <div class="brief-idle-slot"><small>${icon('drop')}${t('briefRainLabel')}</small><span>— %</span></div>
+      <div class="brief-idle-slot"><small>${icon('wind')}${t('briefWindLabel')}</small><span>— m/s</span></div>
+      <div class="brief-idle-slot is-window"><small>${icon('clock')}${t('briefWindowLabel')}</small><span>— : —</span></div>
+    </div>
+    <div class="brief-meta-row">
+      <span class="brief-idle-coord">${icon('pin')}<span>${esc(waterObj.coords)} · ${fc.date}</span></span>
+    </div>
+    <div class="brief-actions">
+      <button type="button" class="btn primary" data-action="generate-brief">${icon('ai')}<span>${t('generateBrief')}</span></button>
+      <button type="button" class="btn soft-green" data-action="discuss-advice"><span>${t('discuss')}</span>${icon('arrow')}</button>
+    </div>
+    ${crystalWatermark()}
+  </article>`;
+}
+
+function stopDailyBriefStream() {
+  if (!state.briefStream) return;
+  state.briefStream.timers.forEach(clearTimeout);
+  state.briefStream = null;
+  render();
+}
+
+function startDailyBriefStream(forceRefresh = false) {
+  const key = briefCacheKey();
+  if (!forceRefresh && state.briefCache[key]) {
+    state.briefCache[key].cached = true;
+    state.briefAdviceIndex = 0;
+    render();
+    return;
+  }
+  if (state.briefStream) {
+    state.briefStream.timers.forEach(clearTimeout);
+  }
+  state.briefAdviceIndex = 0;
+  const fc = activeForecast();
+  const isZh = state.language === 'zh';
+  const hasLogs = aiHasLogs();
+  const list = visibleCatches();
+  const waterLabel = waterShort(state.water);
+  const refIds = hasLogs ? list.slice(0, 2).map(c => c.id) : [];
+  const structured = computeBriefStructured(fc);
+  const speciesAdvice = buildBriefSpeciesAdvice(fc, structured);
+  const finalText = speciesAdvice[0]?.advice || '';
+
+  const stepsPlan = [
+    {
+      running: isZh ? `查詢 ${fc.date} 天氣預報…` : `Checking forecast (${fc.date})…`,
+      done: isZh ? `已查天氣 · 降雨 ${fc.rain}% · ${fc.dirZh} ${fc.wind} m/s` : `Weather · Rain ${fc.rain}% · ${fc.wind} m/s`,
+      status: 'ok',
+    },
+    {
+      running: isZh ? `檢索座標附近個人魚獲…` : `Searching nearby catches…`,
+      done: hasLogs
+        ? (isZh ? `座標周邊找到 ${list.length} 筆個人魚獲` : `Found ${list.length} nearby catches`)
+        : (isZh ? '周邊尚無個人魚獲紀錄' : 'No nearby catches yet'),
+      status: hasLogs ? 'ok' : 'empty',
+      refIds,
+    },
+  ];
+
+  state.quotaUsed = Math.min(state.quotaLimit, state.quotaUsed + 1);
+  const streamObj = {
+    key,
+    steps: [{ label: stepsPlan[0].running, status: 'running', refIds: [] }],
+    structured: null,
+    speciesAdvice: null,
+    text: '',
+    timers: [],
+  };
+  state.briefStream = streamObj;
+  render();
+
+  const t1 = setTimeout(() => {
+    if (state.briefStream !== streamObj) return;
+    streamObj.steps[0] = { label: stepsPlan[0].done, status: stepsPlan[0].status, refIds: [] };
+    streamObj.steps.push({ label: stepsPlan[1].running, status: 'running', refIds: [] });
+    updateBriefDom(streamObj);
+  }, 420);
+
+  const t2 = setTimeout(() => {
+    if (state.briefStream !== streamObj) return;
+    streamObj.steps[1] = {
+      label: stepsPlan[1].done,
+      status: stepsPlan[1].status,
+      refIds: stepsPlan[1].refIds,
+    };
+    streamObj.structured = structured;
+    streamObj.speciesAdvice = speciesAdvice;
+    updateBriefDom(streamObj);
+
+    const chars = Array.from(finalText);
+    let idx = 0;
+    const tick = () => {
+      if (state.briefStream !== streamObj) return;
+      idx = Math.min(chars.length, idx + 4);
+      streamObj.text = chars.slice(0, idx).join('');
+      updateBriefDom(streamObj);
+      if (idx < chars.length) {
+        streamObj.timers.push(setTimeout(tick, 22));
+      } else {
+        state.briefCache[key] = {
+          text: finalText,
+          structured,
+          speciesAdvice,
+          steps: streamObj.steps.map(x => ({ ...x })),
+          cached: false,
+          date: fc.date,
+          water: waterLabel,
+        };
+        state.briefStream = null;
+        render();
+      }
+    };
+    streamObj.timers.push(setTimeout(tick, 140));
+  }, 860);
+
+  streamObj.timers.push(t1, t2);
+}
+
+function updateBriefDom(streamObj) {
+  const tracesEl = document.getElementById('home-brief-traces');
+  const structuredEl = document.getElementById('home-brief-structured');
+  const adviceSlotEl = document.getElementById('home-brief-advice-slot');
+  if (tracesEl) {
+    tracesEl.innerHTML = streamObj.steps
+      .map(st => `<span class="pill"><span class="trace-dot ${st.status}"></span>${esc(st.label)}</span>`)
+      .join('');
+  }
+  if (structuredEl && streamObj.structured && !structuredEl.childElementCount) {
+    structuredEl.innerHTML = renderBriefStructuredBlocks(streamObj.structured);
+  }
+  if (adviceSlotEl && streamObj.speciesAdvice && !adviceSlotEl.querySelector('.brief-species-row')) {
+    adviceSlotEl.innerHTML = renderBriefAdviceCarousel(streamObj.speciesAdvice, 0, {
+      streaming: true,
+      streamText: streamObj.text,
+    });
+  }
+  const textEl = document.getElementById('home-brief-text');
+  if (textEl) {
+    textEl.innerHTML = `${esc(streamObj.text)}<span class="stream-cursor" aria-hidden="true"></span>`;
+  }
+}
+
 function aiPage() {
   const fc = activeForecast();
-  const gear = visibleGears().find(g => g.id === state.gear) || visibleGears()[0];
-  const ctxMeta = {
-    weather: `${waterShort(state.water)} · ${fc.temp}°C · ${fc.pressure} hPa`,
-    logs: `${visibleCatches().length} ${state.language === 'zh' ? '筆實拍紀錄' : 'catches'}`,
-    map: waterShort(state.water),
-    gear: gear ? loc(gear.name) : t('notRecorded'),
-  };
+  const mode = aiEffectiveProfile();
+  const remaining = Math.max(0, state.quotaLimit - state.quotaUsed);
+  const isStreaming = Boolean(state.chatStreaming);
 
   return `<div class="workspace-header">
       <div class="row">
         <h1>${t('aiTitle')}</h1>
-        <span class="pill">${icon('ai')}${t('briefTag')}</span>
+        <span class="pill">${icon('lock')}${t('private')}</span>
+      </div>
+      <div class="ai-head-controls">
+        <span class="pill">${icon('ai')}${t('quotaLeft')} ${remaining} / ${state.quotaLimit}</span>
+        ${state.messages.length ? `<button type="button" class="btn" data-action="clear-chat" ${isStreaming ? 'disabled' : ''}>${icon('trash')}<span>${t('clearChat')}</span></button>` : ''}
       </div>
     </div>
-    <div class="ai-studio">
-      <section class="chat-card surface-card">
-        <div class="messages" id="messages" aria-live="polite">
-          <div class="bubble agent">
-            <strong style="display:block;font-size:17px;margin-bottom:4px">${t('hello')}</strong>
-            <span class="muted">${t('helloText')}</span>
+
+    <div class="ai-studio-single">
+      <section class="chat-card ai-chat-card surface-card ${state.attachDeckOpen ? 'deck-open' : ''}" id="ai-chat-card">
+        <div class="ai-profile-bar">
+          <span class="ai-profile-label">${icon('ai')}${t('profileModeLabel')} · ${esc(waterShort(state.water))} ${fc.date}</span>
+          <div class="ai-profile-tabs" role="tablist" aria-label="${t('profileModeLabel')}">
+            ${[
+              ['both', 'profileBoth'],
+              ['logs', 'profileLogs'],
+              ['gear', 'profileGear'],
+              ['none', 'profileNone'],
+            ].map(([id, key]) => `<button type="button" class="ai-profile-tab ${mode === id ? 'active' : ''}" data-action="set-ai-profile" data-id="${id}" ${isStreaming ? 'disabled' : ''}>${t(key)}</button>`).join('')}
           </div>
-          ${state.messages.map(m => `<div class="bubble ${m.role}">
-            <p>${esc(m.text)}</p>
-            ${m.sources?.length ? `<div class="row wrap" style="margin-top:8px;gap:5px">${m.sources.map(k => `<span class="pill">${t('context' + k[0].toUpperCase() + k.slice(1))}</span>`).join('')}</div>` : ''}
-          </div>`).join('')}
         </div>
-        <div class="prompt-strip">
-          ${['ask1', 'ask2', 'ask3'].map(k => `<button type="button" class="prompt-chip" data-action="prompt" data-id="${k}">${t(k)}</button>`).join('')}
+
+        <div class="chat-stage ${state.attachDeckOpen ? 'deck-open' : ''}" id="chat-stage">
+          <div class="messages" id="messages" aria-live="polite">
+            ${state.messages.length ? '' : `<div class="bubble agent">
+              <strong style="display:block;font-size:16px;margin-bottom:4px">${t('hello')}</strong>
+              <span class="muted">${t('helloText')}</span>
+            </div>`}
+            ${state.messages.map((m, idx) => renderChatBubble(m, idx)).join('')}
+          </div>
+          ${state.attachDeckOpen ? renderAttachDeckPanel(false) : ''}
         </div>
+
+        <div class="prompt-strip" aria-label="Quick Prompts">
+          ${['uc1', 'uc3', 'uc6'].map(k => `<button type="button" class="prompt-chip" data-action="prompt" data-id="${k}" ${isStreaming ? 'disabled' : ''}>${t(k)}</button>`).join('')}
+        </div>
+
+        <div id="composer-attachments-slot">${state.attachments.length ? renderComposerAttachments() : ''}</div>
+
         <form class="composer" id="chat-form">
-          <textarea id="chat-input" name="message" rows="1" maxlength="800" required placeholder="${t('chatPlaceholder')}" aria-label="${t('chatPlaceholder')}"></textarea>
-          <button type="submit" class="btn primary icon-only" aria-label="${t('send')}">${icon('send')}</button>
+          <button type="button" id="attach-trigger-btn" class="btn icon-only attach-trigger-btn ${state.attachDeckOpen ? 'open' : ''}" data-action="toggle-attach-deck" aria-label="${t('attachBtn')}" aria-expanded="${state.attachDeckOpen}" ${isStreaming ? 'disabled' : ''}>
+            ${icon('plus')}
+            ${state.attachments.length ? `<span class="attach-count-badge">${state.attachments.length}</span>` : ''}
+          </button>
+          <textarea id="chat-input" name="message" rows="1" maxlength="1000" placeholder="${t('chatPlaceholder')}" aria-label="${t('chatPlaceholder')}" ${isStreaming ? 'disabled' : ''}></textarea>
+          ${isStreaming
+            ? `<button type="button" class="btn" data-action="stop-chat" aria-label="${t('stopGen')}">${icon('stop')}<span>${t('stopGen')}</span></button>`
+            : `<button type="submit" class="btn primary icon-only" aria-label="${t('send')}">${icon('send')}</button>`}
         </form>
       </section>
-
-      <aside class="context-rack surface-card">
-        <h3>${t('context')}</h3>
-        ${['weather', 'logs', 'map', 'gear'].map(k => `<label class="context-toggle">
-          <div>
-            <strong>${t('context' + k[0].toUpperCase() + k.slice(1))}</strong>
-            <small>${esc(ctxMeta[k])}</small>
-          </div>
-          <input type="checkbox" class="switch-input" data-context="${k}" ${state.context[k] ? 'checked' : ''}>
-        </label>`).join('')}
-      </aside>
     </div>`;
 }
 
-function sendAiMessage(text, kind = 'ask1') {
-  if (!text.trim()) return;
-  const fc = activeForecast();
-  const sources = Object.keys(state.context).filter(k => state.context[k]);
-  state.messages.push({ role: 'user', text: text.trim() });
+/* ==========================================================================
+   RICH AI CHAT BLOCKS: Weather Strip + Species/Lure Cards + Conversational Prose
+   ========================================================================== */
+function parseKeyValueTag(inner) {
+  const out = {};
+  inner.split('|').slice(1).forEach(part => {
+    const eq = part.indexOf('=');
+    if (eq > 0) {
+      out[part.slice(0, eq).trim()] = part.slice(eq + 1).trim();
+    }
+  });
+  return out;
+}
 
-  let reply;
-  if (!sources.length) {
-    reply = state.language === 'zh'
-      ? '未啟用個人資料，建議先以泛用軟蟲沿岸邊陰影與結構區慢速搜索。'
-      : 'No personal context toggled. Start with a finesse soft plastic around shoreline shade.';
-  } else if (kind === 'ask2') {
-    const g = visibleGears().find(x => x.id === state.gear) || visibleGears()[0];
-    reply = state.language === 'zh'
-      ? `以你的「${g ? loc(g.name) : '泛用組'}」搭配 ${g?.line || 'PE #0.8'}，建議主攻 3.5″ 德州軟蟲或無鉛跳底，在 ${waterShort(state.water)} 木棧與草岸最能發揮感度。`
-      : `With your ${g ? loc(g.name) : 'setup'} (${g?.line || '12 lb'}), fish a 3.5″ Texas-rigged soft plastic or weightless fluke around ${waterShort(state.water)} cover.`;
-  } else if (kind === 'ask3') {
-    reply = state.language === 'zh'
-      ? `根據你最近 ${visibleCatches().length} 筆實拍魚獲，清晨 06:40 與傍晚 16:15 在草岸與木棧陰影中魚率最高，體長介於 34–44 cm。`
-      : `Across your ${visibleCatches().length} recent catches, dawn (~06:40) and late afternoon (~16:15) near dock pilings and grass edges produced 34–44 cm fish.`;
-  } else {
-    reply = state.language === 'zh'
-      ? `${waterShort(state.water)} 今日 ${fc.temp}°C、氣壓 ${fc.pressure} hPa（${fc.dirZh} ${fc.wind} m/s）。一小時快打建議直接鎖定背風草岸與木棧橋墩，前 20 分鐘用快節奏搜索，無口改慢拖停頓。`
-      : `${waterShort(state.water)} is ${fc.temp}°C at ${fc.pressure} hPa (${fc.dirEn} ${fc.wind} m/s). For a 1-hour session, hit wind-sheltered dock pilings and grass edges with slow 2–3s pauses.`;
+function cleanChatLine(line) {
+  return line
+    .replace(/^#{1,4}\s+/, '')
+    .replace(/\*\*(.*?)\*\*/g, '$1')
+    .trim();
+}
+
+function parseRichChatBlocks(rawText, streaming = false) {
+  const lines = String(rawText || '').replace(/\r\n/g, '\n').split('\n');
+  const blocks = [];
+  let proseBuf = [];
+  let recBuf = [];
+
+  const flushProse = () => {
+    const text = proseBuf.join('\n').trim();
+    if (text) blocks.push({ type: 'prose', text });
+    proseBuf = [];
+  };
+  const flushRecs = () => {
+    if (recBuf.length) blocks.push({ type: 'recs', items: recBuf.slice(0, 2) });
+    recBuf = [];
+  };
+
+  lines.forEach((rawLine, idx) => {
+    const line = rawLine.trim();
+    const isLast = idx === lines.length - 1;
+    // Hide partial unfinished structured tags while streaming
+    if (streaming && isLast && /^\[(WEATHER|REC)(\||$)/i.test(line) && !line.endsWith(']')) {
+      return;
+    }
+    if (/^\[WEATHER\|.*\]$/i.test(line)) {
+      flushProse();
+      flushRecs();
+      const kv = parseKeyValueTag(line.slice(1, -1));
+      blocks.push({
+        type: 'weather',
+        temp: kv.temp || '—',
+        tempNote: kv.tempNote || '',
+        rain: kv.rain || '—',
+        rainNote: kv.rainNote || '',
+        wind: kv.wind || '—',
+        windNote: kv.windNote || '',
+      });
+      return;
+    }
+    if (/^\[REC\|.*\]$/i.test(line)) {
+      flushProse();
+      const kv = parseKeyValueTag(line.slice(1, -1));
+      const lures = (kv.lures || '')
+        .split(/[,，、]/)
+        .map(s => s.trim())
+        .filter(Boolean);
+      if (kv.species) {
+        recBuf.push({
+          species: kv.species,
+          window: kv.window || '',
+          lures,
+          tip: kv.tip || '',
+        });
+      }
+      return;
+    }
+    flushRecs();
+    if (!line) {
+      if (proseBuf.length && proseBuf[proseBuf.length - 1] !== '') proseBuf.push('');
+      return;
+    }
+    proseBuf.push(cleanChatLine(line));
+  });
+
+  flushRecs();
+  flushProse();
+  return blocks;
+}
+
+function renderRichAgentBody(rawText, streaming) {
+  const blocks = parseRichChatBlocks(rawText, streaming);
+  if (!blocks.length) {
+    return streaming ? '<p class="chat-prose"><span class="stream-cursor" aria-hidden="true"></span></p>' : '';
   }
 
-  state.messages.push({ role: 'agent', text: reply, sources });
+  let cursorPlaced = false;
+  const htmlParts = blocks.map((blk, i) => {
+    const isLast = i === blocks.length - 1;
+    if (blk.type === 'weather') {
+      return `<div class="chat-weather-strip" role="group" aria-label="${t('chatTempLabel')} / ${t('chatRainLabel')} / ${t('chatWindLabel')}">
+        <div class="chat-weather-cell">
+          <span class="chat-weather-head">${icon('thermometer')}<span>${t('chatTempLabel')}</span></span>
+          <strong class="chat-weather-val">${esc(blk.temp)}</strong>
+          ${blk.tempNote ? `<small class="chat-weather-note">${esc(blk.tempNote)}</small>` : ''}
+        </div>
+        <div class="chat-weather-cell">
+          <span class="chat-weather-head">${icon('drop')}<span>${t('chatRainLabel')}</span></span>
+          <strong class="chat-weather-val">${esc(blk.rain)}</strong>
+          ${blk.rainNote ? `<small class="chat-weather-note">${esc(blk.rainNote)}</small>` : ''}
+        </div>
+        <div class="chat-weather-cell">
+          <span class="chat-weather-head">${icon('wind')}<span>${t('chatWindLabel')}</span></span>
+          <strong class="chat-weather-val">${esc(blk.wind)}</strong>
+          ${blk.windNote ? `<small class="chat-weather-note">${esc(blk.windNote)}</small>` : ''}
+        </div>
+      </div>`;
+    }
+
+    if (blk.type === 'recs') {
+      return `<div class="chat-rec-grid ${blk.items.length === 1 ? 'single' : ''}">
+        ${blk.items.map(item => `<article class="chat-rec-card">
+          <div class="chat-rec-head">
+            <span class="chat-rec-species">${icon('fish')}<strong>${esc(item.species)}</strong></span>
+            ${item.window ? `<span class="chat-rec-window">${esc(item.window)}</span>` : ''}
+          </div>
+          ${item.lures.length ? `<div class="chat-lure-row" aria-label="${t('chatLureLabel')}">
+            ${item.lures.map(l => `<span class="chat-lure-chip">${esc(l)}</span>`).join('')}
+          </div>` : ''}
+          ${item.tip ? `<p class="chat-rec-tip">${esc(item.tip)}</p>` : ''}
+        </article>`).join('')}
+      </div>`;
+    }
+
+    const showCursor = streaming && isLast;
+    if (showCursor) cursorPlaced = true;
+    return `<p class="chat-prose">${esc(blk.text)}${showCursor ? '<span class="stream-cursor" aria-hidden="true"></span>' : ''}</p>`;
+  });
+
+  if (streaming && !cursorPlaced) {
+    htmlParts.push('<span class="stream-cursor" aria-hidden="true"></span>');
+  }
+  return htmlParts.join('');
+}
+
+function hasRichChatBlocks(rawText) {
+  return /^\[(WEATHER|REC)\|/m.test(String(rawText || ''));
+}
+
+function buildSeededChatDemo() {
+  const isZh = state.language === 'zh';
+  return [
+    {
+      role: 'user',
+      text: isZh ? '今天適合釣魚嗎？' : 'Is today good for fishing?',
+      attachments: [],
+    },
+    {
+      role: 'agent',
+      steps: [
+        {
+          label: isZh ? '已查天氣 · 14.9–23.0°C · 降雨 0% · 東南風 4.2–5.0 m/s' : 'Forecast · 14.9–23.0°C · 0% rain · SE 4.2–5.0 m/s',
+          status: 'ok',
+          refIds: [],
+        },
+        {
+          label: isZh ? '附近找到 3 筆個人魚獲（線鱧 2 筆、曲腰 1 筆）' : 'Found 3 nearby catches (2 snakehead, 1 culter)',
+          status: 'ok',
+          refIds: ['c1', 'c2'],
+        },
+      ],
+      traceOpen: false,
+      streaming: false,
+      aborted: false,
+      text: isZh
+        ? `今天完全沒雨、氣壓也很穩，算滿好出釣的！只是午後東南風有點大，直接迎風拋投會比較吃力，建議趁現在水溫高先找背風淺場打線鱧，等傍晚 6 點風轉小再換曲腰。\n[WEATHER|temp=14.9–23.0°C|tempNote=12–15時最暖|rain=0%|rainNote=氣壓穩定無雨|wind=4.2–5.0 m/s|windNote=東南風 · 18時轉弱]\n[REC|species=線鱧（泰國鱧）|window=現在–16:00|lures=德州釣組,汲頭鉤軟蟲|tip=挑背風又有日照的淺灘與水草邊，用抗風釣組貼底慢拖搜尋。]\n[REC|species=翹嘴鮊（曲腰）|window=17:00–19:00|lures=米諾,亮片,小型軟蟲|tip=傍晚風弱水面平穩，改搜中上層把握黃昏覓食窗口。]\n需要幫你抓這兩組的配重，還是聊聊哪邊背風位比較好站？`
+        : `Dry skies and steady barometric pressure make today a solid window! The afternoon SE wind is a bit punchy for open casts, so start in wind-sheltered shallows for snakehead and switch to culter once the breeze eases around 18:00.\n[WEATHER|temp=14.9–23.0°C|tempNote=Warmest 12–15h|rain=0%|rainNote=Steady pressure|wind=4.2–5.0 m/s|windNote=SE · calmer at 18h]\n[REC|species=Striped Snakehead|window=Now–16:00|lures=Texas Rig,Jighead Soft Plastic|tip=Work wind-sheltered sunlit flats and weed edges with a slow bottom drag.]\n[REC|species=Topmouth Culter|window=17:00–19:00|lures=Minnow,Spoon,Small Softbait|tip=As wind drops at dusk, sweep the upper-mid water column along drop-offs.]\nWant help dialing in sinker weights, or picking a sheltered bank spot?`,
+    },
+  ];
+}
+
+function renderChatBubble(m, idx) {
+  if (m.role === 'user') {
+    const attHtml = m.attachments?.length
+      ? `<div class="bubble-attach-row">${m.attachments.map(a => renderAttachmentMiniCard(a, false)).join('')}</div>`
+      : '';
+    return `<div class="bubble user">
+      ${attHtml}
+      <p class="bubble-text">${esc(m.text)}</p>
+    </div>`;
+  }
+
+  const traceHtml = m.steps?.length ? renderTraceDisclosure(m, idx) : '';
+  const richClass = hasRichChatBlocks(m.text) ? ' has-rich' : '';
+  return `<div class="bubble agent${richClass}" data-msg-index="${idx}">
+    ${traceHtml}
+    <div class="agent-body" id="agent-text-${idx}">${renderRichAgentBody(m.text, m.streaming)}</div>
+    ${m.aborted ? `<span class="bubble-aborted">${t('abortedNote')}</span>` : ''}
+  </div>`;
+}
+
+function renderTraceDisclosure(m, idx) {
+  const expanded = Boolean(m.traceOpen);
+  const hasRunning = m.steps.some(s => s.status === 'running');
+  const dotClass = hasRunning ? 'running' : (m.steps.some(s => s.status === 'ok') ? 'ok' : 'empty');
+  const summaryLabel = hasRunning
+    ? t('traceRunning')
+    : `${t('traceDonePrefix')} ${m.steps.length} ${t('traceDoneSuffix')}`;
+
+  return `<div class="trace-disclosure" id="agent-trace-${idx}">
+    <button type="button" class="trace-toggle-btn" data-action="toggle-trace" data-id="${idx}" aria-expanded="${expanded}">
+      <span class="trace-toggle-left">
+        <span class="trace-dot ${dotClass}"></span>
+        <span>${esc(summaryLabel)}</span>
+      </span>
+      <span style="display:inline-flex;transform:${expanded ? 'rotate(180deg)' : 'none'};transition:transform 160ms">${icon('chevDown')}</span>
+    </button>
+    ${expanded ? `<div class="trace-steps-list">
+      ${m.steps.map(st => `<div class="trace-step-row">
+        <span class="trace-step-main">
+          <span class="trace-dot ${st.status}"></span>
+          <span>${esc(st.label)}</span>
+        </span>
+        ${st.refIds?.length ? `<span class="trace-ref-links">${st.refIds.map(cid => {
+          const rec = catches.find(c => c.id === cid);
+          return rec ? `<button type="button" class="trace-ref-chip" data-action="catch-detail" data-id="${cid}">${esc(speciesName(rec.species))} ${rec.size}cm</button>` : '';
+        }).join('')}</span>` : ''}
+      </div>`).join('')}
+    </div>` : ''}
+  </div>`;
+}
+
+function deckItemsForTab(tab) {
+  if (tab === 'gear') {
+    return aiHasGear() ? visibleGears().map(g => ({ kind: 'gear', id: g.id, raw: g })) : [];
+  }
+  return aiHasLogs() ? visibleCatches().map(c => ({ kind: 'catch', id: c.id, raw: c })) : [];
+}
+
+function isAttached(kind, id) {
+  return state.attachments.some(a => a.kind === kind && a.id === id);
+}
+
+function renderAttachmentMiniCard(att, removable) {
+  if (att.kind === 'catch') {
+    const rec = catches.find(c => c.id === att.id);
+    if (!rec) return '';
+    return `<span class="attach-mini-card">
+      <span class="attach-mini-thumb"><img src="${rec.photos[0] || 'assets/IMG_6243.png'}" alt=""></span>
+      <span class="attach-mini-copy">
+        <strong>${esc(speciesName(rec.species))} · ${rec.size} cm</strong>
+        <small>${rec.date}</small>
+      </span>
+      ${removable ? `<button type="button" class="attach-remove-btn" data-action="remove-attachment" data-kind="catch" data-id="${rec.id}" aria-label="${t('close')}">${icon('close')}</button>` : ''}
+    </span>`;
+  }
+  const gear = visibleGears().find(g => g.id === att.id);
+  if (!gear) return '';
+  return `<span class="attach-mini-card">
+    <span class="attach-mini-thumb" style="display:grid;place-items:center">${icon('gear')}</span>
+    <span class="attach-mini-copy">
+      <strong>${esc(loc(gear.name))}</strong>
+      <small>${esc(gear.rod)}</small>
+    </span>
+    ${removable ? `<button type="button" class="attach-remove-btn" data-action="remove-attachment" data-kind="gear" data-id="${gear.id}" aria-label="${t('close')}">${icon('close')}</button>` : ''}
+  </span>`;
+}
+
+function renderComposerAttachments() {
+  return `<div class="composer-attachments">
+    ${state.attachments.map(a => renderAttachmentMiniCard(a, true)).join('')}
+    <span class="composer-attach-note">${t('attachTextOnly')}</span>
+  </div>`;
+}
+
+function deckOffsetForIndex(idx, centerIdx, count) {
+  if (count <= 1) return 0;
+  let diff = (idx - centerIdx + count) % count;
+  if (diff > Math.floor(count / 2)) diff -= count;
+  if (Math.abs(diff) > 2) return null;
+  return diff;
+}
+
+function gameArrowSvg(dir) {
+  const path = dir === 'prev' ? 'M22 6 L6 22 L22 38' : 'M6 6 L22 22 L6 38';
+  return `<svg class="deck-arrow-svg" viewBox="0 0 28 44" aria-hidden="true">
+    <path d="${path}" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>`;
+}
+
+function renderAttachDeckInner() {
+  const catchItems = deckItemsForTab('catch');
+  const gearItems = deckItemsForTab('gear');
+  const items = state.attachDeckTab === 'gear' ? gearItems : catchItems;
+  const count = items.length;
+  const centerIdx = count ? ((state.attachDeckIndex % count) + count) % count : 0;
+  const centerItem = count ? items[centerIdx] : null;
+  const centerAttached = centerItem ? isAttached(centerItem.kind, centerItem.id) : false;
+
+  // Render every item with a stable DOM node so rotating updates data-offset in place without flashing
+  const cardsHtml = items.map((item, idx) => {
+    const offset = deckOffsetForIndex(idx, centerIdx, count);
+    const offsetAttr = offset === null ? 'hidden' : String(offset);
+    const attached = isAttached(item.kind, item.id);
+    const key = `${item.kind}:${item.id}`;
+    const touched = state.attachTouchRevealId === key;
+
+    if (item.kind === 'catch') {
+      const rec = item.raw;
+      const photo = rec.photos[0] || 'assets/IMG_6243.png';
+      return `<button type="button" class="deck-card ${attached ? 'attached' : ''} ${touched ? 'touch-revealed' : ''}"
+        data-offset="${offsetAttr}" data-action="deck-card-click" data-index="${idx}" data-kind="catch" data-id="${rec.id}"
+        aria-label="${esc(speciesName(rec.species))} ${rec.date} ${rec.size}cm" ${offset === null ? 'tabindex="-1" aria-hidden="true"' : ''}>
+        <img src="${photo}" alt="" decoding="async">
+        ${attached ? `<span class="deck-attached-badge">${icon('check')}</span>` : ''}
+        <span class="deck-card-reveal">
+          <span class="deck-reveal-date">${esc(rec.date)}</span>
+          <span class="deck-reveal-species">${esc(speciesName(rec.species))}</span>
+          <span class="deck-reveal-size">${esc(rec.size || '—')} cm</span>
+        </span>
+      </button>`;
+    }
+
+    const g = item.raw;
+    return `<button type="button" class="deck-card ${attached ? 'attached' : ''} ${touched ? 'touch-revealed' : ''}"
+      data-offset="${offsetAttr}" data-action="deck-card-click" data-index="${idx}" data-kind="gear" data-id="${g.id}"
+      aria-label="${esc(loc(g.name))}" ${offset === null ? 'tabindex="-1" aria-hidden="true"' : ''}>
+      <span class="deck-card-gear-art">
+        ${gearArtSvg()}
+      </span>
+      ${attached ? `<span class="deck-attached-badge">${icon('check')}</span>` : ''}
+      <span class="deck-card-reveal">
+        <span class="deck-reveal-date">${esc(methodName(g.method))}</span>
+        <span class="deck-reveal-species">${esc(loc(g.name))}</span>
+        <span class="deck-reveal-size">${esc(g.rod)}</span>
+      </span>
+    </button>`;
+  }).join('');
+
+  return `<div class="attach-deck-head">
+      <div class="attach-deck-tabs">
+        <button type="button" class="attach-deck-tab ${state.attachDeckTab === 'catch' ? 'active' : ''}" data-action="attach-tab" data-id="catch">${t('attachCatchTab')} (${catchItems.length})</button>
+        <button type="button" class="attach-deck-tab ${state.attachDeckTab === 'gear' ? 'active' : ''}" data-action="attach-tab" data-id="gear">${t('attachGearTab')} (${gearItems.length})</button>
+      </div>
+      <div class="attach-deck-meta">
+        <span id="attach-deck-count" class="attach-deck-count">${state.attachments.length} / 3</span>
+        <button type="button" class="attach-deck-close" data-action="toggle-attach-deck" aria-label="${t('close')}">${icon('close')}</button>
+      </div>
+    </div>
+    ${count
+      ? `<div class="attach-deck-stage" id="attach-deck-stage">
+          <button type="button" class="deck-arrow deck-arrow-prev" data-action="deck-prev" aria-label="Previous card">${gameArrowSvg('prev')}</button>
+          <div class="deck-viewport">
+            <div class="deck-track" id="attach-deck-track">${cardsHtml}</div>
+          </div>
+          <button type="button" class="deck-arrow deck-arrow-next" data-action="deck-next" aria-label="Next card">${gameArrowSvg('next')}</button>
+        </div>
+        <div class="attach-deck-footer">
+          <button type="button" id="attach-deck-center-btn" class="btn ${centerAttached ? '' : 'soft-green'}" data-action="deck-toggle-center">
+            ${icon(centerAttached ? 'close' : 'plus')}
+            <span>${centerAttached ? t('attachRemoveCenter') : t('attachAddCenter')}</span>
+          </button>
+        </div>`
+      : `<div style="flex:1;display:grid;place-items:center"><span class="muted" style="font-size:13px">${t('attachEmptyDeck')}</span></div>`}`;
+}
+
+function renderAttachDeckPanel(entering = false) {
+  return `<div class="attach-deck-panel ${entering ? 'deck-entering' : ''}" id="attach-deck-panel">${renderAttachDeckInner()}</div>`;
+}
+
+function setAttachDeckOpen(nextOpen) {
+  state.attachDeckOpen = Boolean(nextOpen);
+  state.attachTouchRevealId = null;
+  const chatCard = document.getElementById('ai-chat-card');
+  const stage = document.getElementById('chat-stage');
+  const triggerBtn = document.getElementById('attach-trigger-btn');
+  if (!stage) {
+    render();
+    return;
+  }
+  chatCard?.classList.toggle('deck-open', state.attachDeckOpen);
+  stage.classList.toggle('deck-open', state.attachDeckOpen);
+  if (triggerBtn) {
+    triggerBtn.classList.toggle('open', state.attachDeckOpen);
+    triggerBtn.setAttribute('aria-expanded', String(state.attachDeckOpen));
+  }
+  const existing = document.getElementById('attach-deck-panel');
+  if (state.attachDeckOpen) {
+    if (!existing) {
+      stage.insertAdjacentHTML('beforeend', renderAttachDeckPanel(true));
+      const panel = document.getElementById('attach-deck-panel');
+      panel?.addEventListener('animationend', () => panel.classList.remove('deck-entering'), { once: true });
+    }
+  } else if (existing) {
+    existing.remove();
+  }
+}
+
+function syncComposerAttachmentsDom() {
+  const slot = document.getElementById('composer-attachments-slot');
+  if (slot) {
+    slot.innerHTML = state.attachments.length ? renderComposerAttachments() : '';
+  }
+  const triggerBtn = document.getElementById('attach-trigger-btn');
+  if (triggerBtn) {
+    const existingBadge = triggerBtn.querySelector('.attach-count-badge');
+    if (state.attachments.length) {
+      if (existingBadge) existingBadge.textContent = String(state.attachments.length);
+      else triggerBtn.insertAdjacentHTML('beforeend', `<span class="attach-count-badge">${state.attachments.length}</span>`);
+    } else if (existingBadge) {
+      existingBadge.remove();
+    }
+  }
+}
+
+function syncAttachDeckDom({ rebuildTab = false } = {}) {
+  const panel = document.getElementById('attach-deck-panel');
+  if (!panel) {
+    render();
+    return;
+  }
+  if (rebuildTab) {
+    panel.innerHTML = renderAttachDeckInner();
+    syncComposerAttachmentsDom();
+    return;
+  }
+
+  const items = deckItemsForTab(state.attachDeckTab);
+  const count = items.length;
+  const centerIdx = count ? ((state.attachDeckIndex % count) + count) % count : 0;
+  const centerItem = count ? items[centerIdx] : null;
+  const centerAttached = centerItem ? isAttached(centerItem.kind, centerItem.id) : false;
+
+  const track = document.getElementById('attach-deck-track');
+  if (track) {
+    const cards = track.querySelectorAll('.deck-card');
+    cards.forEach(card => {
+      const idx = Number(card.dataset.index);
+      const kind = card.dataset.kind;
+      const id = card.dataset.id;
+      const oldOffsetStr = card.dataset.offset;
+      const newOffset = deckOffsetForIndex(idx, centerIdx, count);
+      const newOffsetStr = newOffset === null ? 'hidden' : String(newOffset);
+
+      if (oldOffsetStr !== newOffsetStr) {
+        const oldNum = oldOffsetStr === 'hidden' ? null : Number(oldOffsetStr);
+        // Disable transition when a card enters/exits hidden or jumps across the back seam (-2 <-> +2)
+        const wrapsSeam = oldNum === null || newOffset === null || Math.abs(newOffset - oldNum) > 2;
+        if (wrapsSeam) {
+          card.style.transition = 'none';
+          card.dataset.offset = newOffsetStr;
+          void card.offsetWidth;
+          card.style.transition = '';
+        } else {
+          card.dataset.offset = newOffsetStr;
+        }
+      }
+
+      if (newOffset === null) {
+        card.setAttribute('tabindex', '-1');
+        card.setAttribute('aria-hidden', 'true');
+      } else {
+        card.removeAttribute('tabindex');
+        card.removeAttribute('aria-hidden');
+      }
+
+      const attached = isAttached(kind, id);
+      card.classList.toggle('attached', attached);
+      const badge = card.querySelector('.deck-attached-badge');
+      if (attached && !badge) {
+        card.insertAdjacentHTML('beforeend', `<span class="deck-attached-badge">${icon('check')}</span>`);
+      } else if (!attached && badge) {
+        badge.remove();
+      }
+
+      const key = `${kind}:${id}`;
+      card.classList.toggle('touch-revealed', state.attachTouchRevealId === key);
+    });
+  }
+
+  const countEl = document.getElementById('attach-deck-count');
+  if (countEl) {
+    countEl.textContent = `${state.attachments.length} / 3`;
+  }
+
+  const centerBtn = document.getElementById('attach-deck-center-btn');
+  if (centerBtn) {
+    centerBtn.className = `btn ${centerAttached ? '' : 'soft-green'}`;
+    centerBtn.innerHTML = `${icon(centerAttached ? 'close' : 'plus')}<span>${centerAttached ? t('attachRemoveCenter') : t('attachAddCenter')}</span>`;
+  }
+
+  syncComposerAttachmentsDom();
+}
+
+function toggleAttachment(kind, id) {
+  const idx = state.attachments.findIndex(a => a.kind === kind && a.id === id);
+  if (idx >= 0) {
+    state.attachments.splice(idx, 1);
+    return;
+  }
+  if (state.attachments.length >= 3) {
+    toast(t('attachMaxToast'));
+    return;
+  }
+  state.attachments.push({ kind, id });
+}
+
+function stopAiChatStream() {
+  if (!state.chatStreaming) return;
+  state.chatStreaming.timers.forEach(clearTimeout);
+  const msg = state.messages[state.chatStreaming.msgIndex];
+  if (msg) {
+    msg.streaming = false;
+    msg.aborted = true;
+    msg.traceOpen = false;
+    msg.steps = (msg.steps || []).map(s => (s.status === 'running' ? { ...s, status: 'empty' } : s));
+  }
+  state.chatStreaming = null;
   render();
+}
+
+function buildScenarioScript(text, kind, attachedSnapshot) {
+  const fc = activeForecast();
+  const isZh = state.language === 'zh';
+  const hasLogs = aiHasLogs();
+  const hasGear = aiHasGear();
+  const list = visibleCatches();
+  const waterLabel = waterShort(state.water);
+  const lower = text.toLowerCase();
+
+  let scenario = kind;
+  if (!scenario) {
+    if (text.includes('日月潭') || lower.includes('sun moon')) scenario = 'uc4';
+    else if (text.includes('吳郭魚') || text.includes('台灣鯛') || lower.includes('tilapia')) scenario = 'uc5';
+    else if (text.includes('釣不到') || lower.includes('no bite') || lower.includes('not getting')) scenario = 'uc3';
+    else if (attachedSnapshot.length || text.includes('裝備') || lower.includes('gear')) scenario = 'uc2';
+    else scenario = 'uc1';
+  }
+
+  const topRefs = hasLogs ? list.slice(0, 2).map(c => c.id) : [];
+
+  if (scenario === 'uc4') {
+    // Use Case 4: 今天適合去日月潭釣魚嗎？（Turn 1 search_location → Turn 2 parallel weather + nearby catches → Turn 3 stream）
+    return {
+      turns: [
+        [
+          {
+            running: isZh ? '搜尋地點座標「日月潭」…' : 'Searching location "Sun Moon Lake"…',
+            done: isZh ? '已定位「日月潭（南投縣 · 23.8612, 120.9154）」' : 'Located Sun Moon Lake (23.8612, 120.9154)',
+            status: 'ok',
+          },
+        ],
+        [
+          {
+            running: isZh ? `查詢日月潭 ${fc.date} 天氣預報…` : `Checking Sun Moon Lake forecast (${fc.date})…`,
+            done: isZh ? `已查日月潭天氣 · ${fc.temp}°C · ${fc.dirZh} ${fc.wind} m/s · ${fc.pressure} hPa` : `Forecast · ${fc.temp}°C · ${fc.wind} m/s · ${fc.pressure} hPa`,
+            status: 'ok',
+          },
+          {
+            running: isZh ? '檢索日月潭半徑 10 km 個人魚獲…' : 'Searching personal catches within 10 km…',
+            done: hasLogs ? (isZh ? '日月潭周邊尚無你的個人魚獲紀錄（0 筆）' : 'No catches logged near Sun Moon Lake yet (0)') : (isZh ? '個人魚獲為空（0 筆）' : 'No personal catches yet (0)'),
+            status: 'empty',
+          },
+        ],
+      ],
+      reply: isZh
+        ? `日月潭今日為${fc.condZh}（${fc.lo}–${fc.hi}°C、${fc.dirZh} ${fc.wind} m/s、氣壓 ${fc.pressure} hPa），整體算適合出釣。\n\n• 建議時段：清晨 06:00–08:30 與黃昏 16:00–17:30，避開正午強光。\n• 釣點結構：優先找碼頭陰影、背風岬角與深淺交界斜坡。\n\n由於你目前還沒有在日月潭記錄過魚獲，以上是依當地天氣與水庫淡水魚況分析。方便告訴我你打算用什麼釣法（路亞／手竿／前打），以及這次主要想鎖定哪種魚嗎？`
+        : `Sun Moon Lake is ${fc.condEn} today (${fc.lo}–${fc.hi}°C, ${fc.dirEn} ${fc.wind} m/s, ${fc.pressure} hPa)—favorable overall.\n\n• Best Windows: 06:00–08:30 and 16:00–17:30.\n• Structure: Focus on shaded piers and wind-sheltered points.\n\nYou haven’t logged any catches at Sun Moon Lake yet, so this is forecast-based. What fishing method and target species are you planning for this trip?`,
+    };
+  }
+
+  if (scenario === 'uc5') {
+    // Use Case 5: 今天適合釣吳郭魚嗎？（Turn 1 list_official_fish_species + weather → Turn 2 search_my_catch_logs → Turn 3 stream）
+    const tilapiaLogs = hasLogs ? list.filter(c => c.species === 'nile_tilapia') : [];
+    return {
+      turns: [
+        [
+          {
+            running: isZh ? '對應官方魚種名稱「吳郭魚」…' : 'Resolving species alias "Tilapia"…',
+            done: isZh ? '已對應官方魚種：尼羅口孵非鯽（別名：吳郭魚／台灣鯛）' : 'Matched official species: Nile tilapia',
+            status: 'ok',
+          },
+          {
+            running: isZh ? `查詢 ${waterLabel} 今日天氣…` : `Checking ${waterLabel} forecast…`,
+            done: isZh ? `已查天氣 · ${fc.temp}°C · ${fc.condZh} · ${fc.pressure} hPa` : `Forecast · ${fc.temp}°C · ${fc.pressure} hPa`,
+            status: 'ok',
+          },
+        ],
+        [
+          {
+            running: isZh ? '檢索「尼羅口孵非鯽」個人魚獲紀錄…' : 'Searching your Nile tilapia catches…',
+            done: tilapiaLogs.length
+              ? (isZh ? `找到 ${tilapiaLogs.length} 筆個人台灣鯛／吳郭魚紀錄` : `Found ${tilapiaLogs.length} tilapia catch`)
+              : (isZh ? '尚未登錄過吳郭魚／台灣鯛魚獲（0 筆）' : 'No tilapia catches logged yet (0)'),
+            status: tilapiaLogs.length ? 'ok' : 'empty',
+            refIds: tilapiaLogs.map(c => c.id),
+          },
+        ],
+      ],
+      reply: isZh
+        ? (tilapiaLogs.length
+          ? `很適合！${waterLabel} 今日氣溫 ${fc.lo}–${fc.hi}°C、微風 ${fc.wind} m/s，剛好落在吳郭魚（台灣鯛）高活性水溫帶。\n\n• 結合你的個人紀錄（2026-10-16 南側淺灘 29 cm）：上次你在水色微濁時以手竿飄落中魚，今天 08:00–10:30 太陽升起後淺灘回溫最快，建議延續細子線與輕鉛飄落節奏！`
+          : `今日 ${waterLabel} 氣溫 ${fc.lo}–${fc.hi}°C、風速 ${fc.wind} m/s，氣溫溫和且無劇烈降溫，對吳郭魚（台灣鯛）相當友善。\n\n• 建議時段：08:00–11:00 淺灘曬暖後咬口最穩，優先找背風泥底或草邊淺場。\n\n你目前尚未登錄過吳郭魚的個人魚獲；請問你今天打算用哪種釣法（手竿、沉底或微物路亞）？我能幫你細化線組與餌料建議！`)
+        : (tilapiaLogs.length
+          ? `Great day for tilapia! ${waterLabel} is ${fc.lo}–${fc.hi}°C with light ${fc.wind} m/s wind.\n\n• From your log (29 cm on 2026-10-16): slow-falling pole presentation on the shallow south bank worked best once the water warmed after 08:00.`
+          : `Good conditions for tilapia today (${fc.lo}–${fc.hi}°C, ${fc.wind} m/s). Target warming shallow flats between 08:00 and 11:00.\n\nYou haven’t logged tilapia yet—what fishing method are you planning to use (pole, bottom, or finesse lure)?`),
+    };
+  }
+
+  if (scenario === 'uc6' || /配重|幾克|鉛|sinker|weight/i.test(text)) {
+    // Pure conversational follow-up (NO weather card, NO species cards — natural human angler reply)
+    return {
+      turns: [],
+      reply: isZh
+        ? `如果下午風勢還在 4 m/s 上下，德州釣組建議直接上到 7g～10g 子彈鉛，拋起來比較不容易被吹出大風肚，也比較能穩定感受貼底。\n\n等到 18:00 後風變小，如果水深不到 1.5 米再退回 3.5g～5g，落水聲輕一點比較不會嚇到淺場的線鱧。你目前手邊是用幾號 PE 線？`
+        : `With the afternoon wind hovering around 4 m/s, I’d start with a 7g–10g bullet sinker on the Texas rig so your cast punches through the crosswind and stays pinned to the bottom.\n\nOnce the breeze settles after 18:00, drop down to 3.5g–5g in water under 1.5m for a quieter entry. What PE line rating are you spooling today?`,
+    };
+  }
+
+  if (scenario === 'uc3') {
+    // Use Case 3: 今天都釣不到魚，該怎麼辦？（Tactical species/lure cards + warm coaching, no weather wall）
+    const detailRef = hasLogs ? [list[0].id] : [];
+    const turns = [
+      [
+        {
+          running: isZh ? '查詢目前逐時天氣變化…' : 'Checking hourly weather shift…',
+          done: isZh ? `已查逐時天氣 · 午後 ${fc.hi}°C 高光，16:00 後轉涼風弱` : `Hourly checked · cooler & calmer after 16:00`,
+          status: 'ok',
+        },
+        {
+          running: isZh ? '比對近期個人破龜紀錄…' : 'Reviewing recent personal catches…',
+          done: hasLogs ? (isZh ? `找到 ${list.length} 筆近期魚獲` : `Found ${list.length} recent catches`) : (isZh ? '尚無個人魚獲紀錄（0 筆）' : 'No catches logged (0)'),
+          status: hasLogs ? 'ok' : 'empty',
+          refIds: topRefs,
+        },
+      ],
+    ];
+    if (hasLogs) {
+      turns.push([
+        {
+          running: isZh ? '讀取歷史破龜紀錄作釣備註…' : 'Reading field notes from past catch…',
+          done: isZh ? '已讀取 1 筆作釣備註（橋墩陰影慢拖停頓 2 秒）' : 'Read 1 field note (dock shade slow drag + 2s pause)',
+          status: 'ok',
+          refIds: detailRef,
+        },
+      ]);
+    }
+    return {
+      turns,
+      reply: isZh
+        ? (hasLogs
+          ? `別灰心，現在正好是午後高溫加光線最硬的時段，魚多半躲進陰影不太愛追餌。對照你 10/30 在木棧道破龜的節奏，建議直接把動作放慢、縮到結構邊試試：\n[REC|species=大嘴黑鱸 / 線鱧|window=現在–16:00|lures=無鉛軟蟲,德州釣組|tip=撤到木棧橋墩陰影或倒木深側，貼底慢拖每次抽動後停頓 2–3 秒。]\n[REC|species=翹嘴鮊（曲腰）|window=16:00–17:30|lures=小型米諾,微物亮片|tip=氣溫回落、太陽斜射後魚會重新靠岸巡游，換小一號餌降戒心。]\n你現在手上綁的是哪一隻餌？跟我說一下泳層，我幫你微調抽法！`
+          : `別急，午後高溫高光本來就是魚活性最低的時候，先別在開闊水面硬打。試試改探陰影深側、把餌換小一號並拉長停頓時間，撐到 16:00 太陽斜射通常會重新開咬。\n\n方便跟我說你現在用什麼釣法、想釣什麼魚嗎？我直接幫你針對當下微調！`)
+        : (hasLogs
+          ? `Don’t sweat it—mid-afternoon glare usually pins fish tight to cover. Matching your 10/30 dock note, slow everything down and hug the shade:\n[REC|species=Largemouth Bass / Snakehead|window=Now–16:00|lures=Weightless Worm,Texas Rig|tip=Move into dock piling shade or deeper timber and hold 2–3s pauses on bottom.]\n[REC|species=Topmouth Culter|window=16:00–17:30|lures=Small Minnow,Micro Spoon|tip=Downsize once shadows stretch after 16:00 as baitfish move shallow.]\nWhat lure are you throwing right now? Tell me your depth and we’ll tweak the cadence.`
+          : `Mid-afternoon sun is always the toughest lull. Slide into shaded cover, downsize your lure, and stretch your pauses until things cool after 16:00.\n\nWhat method and target fish are you running right now so I can help dial it in?`),
+    };
+  }
+
+  if (scenario === 'uc2') {
+    // Use Case 2: 我今天想用這組裝備釣魚（attachments preloaded as text-only before Turn 1!）
+    const gearAtt = attachedSnapshot.find(a => a.kind === 'gear');
+    const catchAtt = attachedSnapshot.find(a => a.kind === 'catch');
+    const activeGear = gearAtt
+      ? visibleGears().find(g => g.id === gearAtt.id)
+      : (hasGear ? visibleGears()[0] : null);
+    const gearLabel = activeGear ? loc(activeGear.name) : (isZh ? '指定釣組' : 'selected setup');
+
+    return {
+      turns: [
+        [
+          {
+            running: isZh ? `查詢 ${waterLabel} 今日風速與氣壓…` : `Checking wind & pressure at ${waterLabel}…`,
+            done: isZh ? `已查天氣 · ${fc.dirZh} ${fc.wind} m/s · 降雨 ${fc.rain}%` : `Forecast · ${fc.dirEn} ${fc.wind} m/s · Rain ${fc.rain}%`,
+            status: 'ok',
+          },
+          {
+            running: isZh ? '檢索相似釣法的歷史魚獲…' : 'Searching catches with similar method…',
+            done: hasLogs ? (isZh ? `找到 ${list.length} 筆路亞／相似釣法紀錄` : `Found ${list.length} similar catches`) : (isZh ? '尚無個人歷史魚獲（0 筆）' : 'No catch logs yet (0)'),
+            status: hasLogs ? 'ok' : 'empty',
+            refIds: topRefs,
+          },
+        ],
+      ],
+      reply: isZh
+        ? (activeGear
+          ? `已讀取你附加的「${gearLabel}」（${activeGear.rod} · ${activeGear.line}）純文字規格${catchAtt ? '與魚獲附件摘要' : ''}。\n\n• 風況適配：今日 ${fc.dirZh} ${fc.wind} m/s 屬微風，非常適合這組拋投，不易吹出大風肚。\n• 操作建議：搭配 ${activeGear.lure} 鎖定${waterLabel}結構邊緣${hasLogs ? '，呼應你過往中魚紀錄，清晨與傍晚慢拖停頓最穩' : '；目前沒有你的魚獲紀錄對照，這次主要想鎖定哪種目標魚呢？'}`
+          : `目前資料狀態未登錄裝備，你可以點左下角「＋」切換卡牌附上已登記的裝備或魚獲，或直接告訴我你的釣法與目標魚種，我就能結合今日 ${fc.wind} m/s 風況幫你配重！`)
+        : (activeGear
+          ? `Loaded your "${gearLabel}" (${activeGear.rod} · ${activeGear.line}) as text context.\n\n• Wind Fit: Today’s ${fc.wind} m/s ${fc.dirEn} is ideal for casting this setup cleanly.\n• Strategy: Work ${activeGear.lure} along ${waterLabel} cover${hasLogs ? ', matching your recent catches around dawn/dusk.' : '. No catches logged yet—which target species are you aiming for today?'}`
+          : `No gear is registered in this demo state. Tap "+" to attach a card or tell me your rod/method and target species!`),
+    };
+  }
+
+  // Default Use Case 1: 今天適合釣魚嗎？
+  return {
+    turns: [
+      [
+        {
+          running: isZh ? `查詢 ${waterLabel} ${fc.date} 天氣預報…` : `Checking ${waterLabel} forecast (${fc.date})…`,
+          done: isZh ? `已查天氣 · ${fc.temp}°C · ${fc.dirZh} ${fc.wind} m/s · ${fc.pressure} hPa` : `Forecast · ${fc.temp}°C · ${fc.wind} m/s · ${fc.pressure} hPa`,
+          status: 'ok',
+        },
+        {
+          running: isZh ? `檢索 ${waterLabel} 附近個人魚獲…` : `Searching catches near ${waterLabel}…`,
+          done: hasLogs ? (isZh ? `附近找到 ${list.length} 筆個人魚獲` : `Found ${list.length} nearby catches`) : (isZh ? '附近尚無個人魚獲紀錄（0 筆）' : 'No nearby catches yet (0)'),
+          status: hasLogs ? 'ok' : 'empty',
+          refIds: topRefs,
+        },
+      ],
+    ],
+    reply: isZh
+      ? (hasLogs
+        ? `今天完全沒雨、氣壓也很穩，算滿好出釣的！只是午後${fc.dirZh}稍微帶點風勢，拋投建議挑背風角，等傍晚風轉弱再擴大搜尋範圍。\n[WEATHER|temp=${fc.lo}–${fc.hi}°C|tempNote=午後最暖|rain=${fc.rain}%|rainNote=${fc.rain <= 20 ? '穩定少雨' : '留意陣雨'}|wind=${fc.wind} m/s|windNote=${fc.dirZh} · 傍晚轉弱]\n[REC|species=線鱧（泰國鱧）|window=現在–16:00|lures=德州釣組,汲頭鉤軟蟲|tip=找背風又有日照的淺灘與水草邊，貼底慢拖搜尋。]\n[REC|species=翹嘴鮊（曲腰）|window=17:00–19:00|lures=米諾,亮片,小型軟蟲|tip=傍晚風弱水面平穩，改搜中上層把握黃昏覓食窗口。]\n想先從哪一種魚下手？需要幫你抓一下配重嗎？`
+        : `今天天氣條件還不錯，沒什麼明顯降雨干擾，早晚出門會最舒服！\n[WEATHER|temp=${fc.lo}–${fc.hi}°C|tempNote=午後偏暖|rain=${fc.rain}%|rainNote=${fc.rain <= 20 ? '穩定少雨' : '偶有短暫雨'}|wind=${fc.wind} m/s|windNote=${fc.dirZh}]\n[REC|species=常見掠食淡水魚|window=06:00–08:30|lures=軟蟲釣組,小型米諾|tip=先從背風岸與水草結構邊緣慢速探底。]\n因為你目前還沒登錄個人魚獲，你平常習慣玩路亞還是手竿，今天想鎖定哪種魚？告訴我馬上幫你細調！`)
+      : (hasLogs
+        ? `Steady pressure and dry skies make today a great window to get out! Start in wind-sheltered shallows while the ${fc.dirEn} blows, then open up as it settles near dusk.\n[WEATHER|temp=${fc.lo}–${fc.hi}°C|tempNote=Warm midday|rain=${fc.rain}%|rainNote=Dry & steady|wind=${fc.wind} m/s|windNote=${fc.dirEn} · calmer late]\n[REC|species=Striped Snakehead|window=Now–16:00|lures=Texas Rig,Jighead Soft Plastic|tip=Work sunlit, wind-sheltered weed edges with a slow bottom drag.]\n[REC|species=Topmouth Culter|window=17:00–19:00|lures=Minnow,Spoon,Small Softbait|tip=Switch to upper-mid column lures as the surface flattens at dusk.]\nWhich one are you targeting first? Happy to help dial in sinker weights!`
+        : `Conditions at ${waterLabel} look friendly today—steady skies and comfortable temps.\n[WEATHER|temp=${fc.lo}–${fc.hi}°C|tempNote=Mild afternoon|rain=${fc.rain}%|rainNote=Low rain chance|wind=${fc.wind} m/s|windNote=${fc.dirEn}]\nSince you haven’t logged catches yet, what method and target species are you planning so I can tailor lures for you?`),
+  };
+}
+
+function sendAiMessage(text, kind = null) {
+  const clean = text.trim();
+  if (!clean || state.chatStreaming) return;
+
+  // For Use Case 2 quick chip, auto-attach a demo gear card if user hasn't attached one yet
+  if (kind === 'uc2' && !state.attachments.length && aiHasGear()) {
+    state.attachments.push({ kind: 'gear', id: visibleGears()[0].id });
+  }
+
+  const attachedSnapshot = state.attachments.map(a => ({ ...a }));
+  state.attachments = [];
+  state.attachDeckOpen = false;
+  state.attachTouchRevealId = null;
+
+  state.messages.push({ role: 'user', text: clean, attachments: attachedSnapshot });
+  const agentMsg = {
+    role: 'agent',
+    text: '',
+    steps: [],
+    streaming: true,
+    aborted: false,
+    traceOpen: true,
+  };
+  state.messages.push(agentMsg);
+  const msgIndex = state.messages.length - 1;
+  state.quotaUsed = Math.min(state.quotaLimit, state.quotaUsed + 1);
+
+  const script = buildScenarioScript(clean, kind, attachedSnapshot);
+  const streamObj = { msgIndex, timers: [] };
+  state.chatStreaming = streamObj;
+  render();
+  scrollChatToBottom();
+
+  let delay = 140;
+  script.turns.forEach(turnSteps => {
+    const startOffset = delay;
+    streamObj.timers.push(setTimeout(() => {
+      if (state.chatStreaming !== streamObj) return;
+      turnSteps.forEach(st => {
+        agentMsg.steps.push({ label: st.running, status: 'running', refIds: [] });
+      });
+      refreshAgentBubbleDom(msgIndex, agentMsg);
+      scrollChatToBottom();
+    }, startOffset));
+
+    delay += 520;
+    const endOffset = delay;
+    streamObj.timers.push(setTimeout(() => {
+      if (state.chatStreaming !== streamObj) return;
+      const baseIdx = agentMsg.steps.length - turnSteps.length;
+      turnSteps.forEach((st, i) => {
+        agentMsg.steps[baseIdx + i] = {
+          label: st.done,
+          status: st.status,
+          refIds: st.refIds || [],
+        };
+      });
+      refreshAgentBubbleDom(msgIndex, agentMsg);
+      scrollChatToBottom();
+    }, endOffset));
+    delay += 180;
+  });
+
+  // Stream final answer character-by-character
+  streamObj.timers.push(setTimeout(() => {
+    if (state.chatStreaming !== streamObj) return;
+    const chars = Array.from(script.reply);
+    let i = 0;
+    const tick = () => {
+      if (state.chatStreaming !== streamObj) return;
+      i = Math.min(chars.length, i + 4);
+      agentMsg.text = chars.slice(0, i).join('');
+      const textEl = document.getElementById(`agent-text-${msgIndex}`);
+      if (textEl) {
+        textEl.innerHTML = renderRichAgentBody(agentMsg.text, true);
+        const bubbleEl = textEl.closest('.bubble.agent');
+        if (bubbleEl && hasRichChatBlocks(agentMsg.text)) {
+          bubbleEl.classList.add('has-rich');
+        }
+      }
+      scrollChatToBottom();
+      if (i < chars.length) {
+        streamObj.timers.push(setTimeout(tick, 22));
+      } else {
+        agentMsg.streaming = false;
+        agentMsg.traceOpen = false; // Auto-collapse tool trace when done (per 08-e spec)
+        state.chatStreaming = null;
+        render();
+        scrollChatToBottom();
+        document.getElementById('chat-input')?.focus({ preventScroll: true });
+      }
+    };
+    tick();
+  }, delay));
+}
+
+function refreshAgentBubbleDom(msgIndex, agentMsg) {
+  const bubble = document.querySelector(`.bubble.agent[data-msg-index="${msgIndex}"]`);
+  if (!bubble) return;
+  const oldTrace = document.getElementById(`agent-trace-${msgIndex}`);
+  const html = renderTraceDisclosure(agentMsg, msgIndex);
+  if (oldTrace) {
+    oldTrace.outerHTML = html;
+  } else {
+    bubble.insertAdjacentHTML('afterbegin', html);
+  }
+}
+
+function scrollChatToBottom() {
   const box = document.getElementById('messages');
   if (box) box.scrollTop = box.scrollHeight;
-  document.getElementById('chat-input')?.focus({ preventScroll: true });
 }
 
 /* ==========================================================================
@@ -1128,7 +3071,11 @@ function catchDetail(id, photoIdx = 0) {
       <section class="zone-card recessed">
         <div class="form-grid">
           <div><small class="muted" style="font-size:11px;display:block">${t('method')}</small><strong style="font-size:14px">${esc(methodName(record.method))}</strong></div>
-          <div><small class="muted" style="font-size:11px;display:block">${t('gearField')}</small><strong style="font-size:14px">${gear ? esc(loc(gear.name)) : missing}</strong></div>
+          <div>
+            <small class="muted" style="font-size:11px;display:block">${t('gearField')}</small>
+            <strong style="font-size:14px">${gear ? esc(loc(gear.name)) : missing}</strong>
+            ${gear ? `<small class="muted" style="font-size:11px;display:block;margin-top:2px">${esc(gear.rod)} + ${esc(gear.reel)}${gear.lure ? ` · ${esc(gear.lure)}` : ''}</small>` : ''}
+          </div>
         </div>
       </section>
 
@@ -1150,8 +3097,7 @@ function catchDetail(id, photoIdx = 0) {
     <span class="spacer"></span>
     <button type="button" class="btn primary" data-action="edit-catch" data-id="${id}">${t('edit')}</button>`;
 
-  const headerActions = `<button type="button" class="lang-btn" style="width:38px;height:38px" data-action="detail-lang" data-id="${id}" data-index="${activePhotoIndex}">${state.language === 'zh' ? 'EN' : '中'}</button>`;
-  openDialog(t('detailTitle'), body, footer, { portraitCatch: true, headerActions });
+  openDialog(t('detailTitle'), body, footer, { portraitCatch: true });
 }
 
 /* Upload / Edit Catch Form with 26-Species Searchable Combobox & Photo Upload */
@@ -1282,8 +3228,8 @@ function renderCatchForm(id, existing) {
           <label class="form-field full">
             <span>${t('gearField')}</span>
             <select name="gear">
-              <option value="">${t('notRecorded')}</option>
-              ${visibleGears().map(g => `<option value="${g.id}" ${val('gear') === g.id ? 'selected' : ''}>${esc(loc(g.name))}</option>`).join('')}
+              <option value="">${t('gearUnbound')}</option>
+              ${visibleGears().map(g => `<option value="${g.id}" ${val('gear') === g.id ? 'selected' : ''}>${esc(loc(g.name))}（${esc(g.rod)} + ${esc(g.reel)}）</option>`).join('')}
             </select>
           </label>
         </div>
@@ -1479,32 +3425,205 @@ function locationDialog() {
 
 function basisDialog() {
   const fc = activeForecast();
+  const brief = activeHomeBrief();
+  const steps = brief.data?.steps || [];
+  const refIds = [...new Set(steps.flatMap(s => s.refIds || []))];
+
+  const body = steps.length
+    ? `<div class="dialog-body stack">
+        ${steps.map(st => `<div class="zone-card recessed">
+          <div class="row" style="gap:8px">
+            <span class="trace-dot ${st.status}"></span>
+            <strong>${esc(st.label)}</strong>
+          </div>
+          ${st.refIds?.length ? `<div class="basis-ref-list">${st.refIds.map(cid => {
+            const rec = catches.find(c => c.id === cid);
+            return rec ? `<button type="button" class="trace-ref-chip" data-action="catch-detail" data-id="${cid}">${esc(rec.date)} · ${esc(speciesName(rec.species))} ${rec.size}cm</button>` : '';
+          }).join('')}</div>` : ''}
+        </div>`).join('')}
+        ${!refIds.length ? `<span class="muted" style="font-size:12px">${state.language === 'zh' ? '本次建議僅依天氣預報與常見淡水魚種習性推論。' : 'Forecast-only brief (no nearby catches referenced).'}</span>` : ''}
+      </div>`
+    : `<div class="dialog-body stack">
+        <div class="zone-card recessed"><strong>${t('contextWeather')}</strong><span class="muted" style="font-size:13px">${waterShort(state.water)} · ${fc.date} · ${fc.temp}°C · ${fc.pressure} hPa</span></div>
+        <div class="zone-card recessed"><strong>${t('contextLogs')}</strong><span class="muted" style="font-size:13px">${aiHasLogs() ? `${visibleCatches().length} ${state.language === 'zh' ? '筆私人實拍魚獲（僅讀登入帳號本人資料）' : 'private catches (owner-only)'}` : t('notRecorded')}</span></div>
+      </div>`;
+
   openDialog(
     t('basisTitle'),
-    `<div class="dialog-body stack">
-      <div class="zone-card recessed"><strong>${t('contextWeather')}</strong><span class="muted" style="font-size:13px">${waterShort(state.water)} · ${fc.temp}°C (${fc.lo}–${fc.hi}°C) · ${fc.pressure} hPa</span></div>
-      <div class="zone-card recessed"><strong>${t('contextLogs')}</strong><span class="muted" style="font-size:13px">${visibleCatches().length} ${state.language === 'zh' ? '筆私人實拍魚獲（大嘴黑鱸、線鱧）' : 'private catches (Largemouth bass, Snakehead)'}</span></div>
-      <div class="zone-card recessed"><strong>${t('contextGear')}</strong><span class="muted" style="font-size:13px">${visibleGears()[0] ? esc(loc(visibleGears()[0].name)) : t('notRecorded')}</span></div>
-    </div>`,
+    body,
     `<button type="button" class="btn primary" data-action="discuss-advice"><span>${t('discuss')}</span>${icon('arrow')}</button>`
   );
 }
 
-function gearForm(id) {
-  const g = gears.find(x => x.id === id) || { name: '', method: 'lure', rod: '', reel: '', line: '', lure: '' };
+function gearItemForm(category, id = null) {
+  const existing = id ? gearItems.find(x => x.id === id) : null;
+  const cat = existing?.category || category || 'rod';
+  const titleKey = existing
+    ? (cat === 'rod' ? 'gearEditRod' : cat === 'reel' ? 'gearEditReel' : 'gearEditLure')
+    : (cat === 'rod' ? 'gearAddRod' : cat === 'reel' ? 'gearAddReel' : 'gearAddLure');
+
+  let extraFieldsHtml = '';
+  if (cat === 'rod') {
+    const rodType = existing?.rodType || 'spinning';
+    const previewCm = computeRodLengthCm(existing?.lengthFeet, existing?.lengthInches);
+    extraFieldsHtml = `
+      <div class="form-field full">
+        <span>${t('gearRodType')} *</span>
+        <div class="gear-segmented" role="radiogroup" aria-label="${t('gearRodType')}">
+          <label class="gear-seg-opt">
+            <input type="radio" name="rodType" value="spinning" ${rodType === 'spinning' ? 'checked' : ''} required>
+            <span>${t('gearRodSpinning')}</span>
+          </label>
+          <label class="gear-seg-opt">
+            <input type="radio" name="rodType" value="casting" ${rodType === 'casting' ? 'checked' : ''} required>
+            <span>${t('gearRodCasting')}</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="form-field full">
+        <span>${t('gearRodLength')}</span>
+        <div class="gear-length-row">
+          <div class="gear-unit-input">
+            <input id="rod-length-ft" name="lengthFeet" type="number" inputmode="numeric" min="1" max="30" step="1" value="${existing?.lengthFeet ?? ''}">
+            <span class="gear-unit-suffix">ft</span>
+          </div>
+          <div class="gear-unit-input">
+            <input id="rod-length-in" name="lengthInches" type="number" inputmode="numeric" min="0" max="11" step="1" value="${existing?.lengthInches ?? ''}">
+            <span class="gear-unit-suffix">in</span>
+          </div>
+          <output id="rod-length-cm-preview" class="gear-cm-readonly" for="rod-length-ft rod-length-in" aria-live="polite">
+            ${previewCm != null ? `${previewCm} cm` : '— cm'}
+          </output>
+        </div>
+      </div>
+
+      <div class="form-field full">
+        <span>${t('gearCastWeight')}</span>
+        <div class="gear-range-row">
+          <div class="gear-unit-input">
+            <input name="lureWeightMinG" type="number" inputmode="decimal" min="0.1" max="999" step="0.1" value="${existing?.lureWeightMinG ?? ''}">
+            <span class="gear-unit-suffix">g</span>
+          </div>
+          <span class="gear-range-sep" aria-hidden="true">–</span>
+          <div class="gear-unit-input">
+            <input name="lureWeightMaxG" type="number" inputmode="decimal" min="0.1" max="999" step="0.1" value="${existing?.lureWeightMaxG ?? ''}">
+            <span class="gear-unit-suffix">g</span>
+          </div>
+        </div>
+      </div>
+
+      <label class="form-field full">
+        <span>${t('gearPower')}</span>
+        <select name="power">
+          <option value="">${t('gearPowerUnset')}</option>
+          ${ROD_POWERS.map(p => `<option value="${p}" ${existing?.power === p ? 'selected' : ''}>${p}</option>`).join('')}
+        </select>
+      </label>`;
+  } else if (cat === 'lure') {
+    const unit = existing?.lengthUnit || 'cm';
+    extraFieldsHtml = `
+      <div class="form-field">
+        <span>${t('gearLureLength')}</span>
+        <div class="gear-lure-len-row">
+          <input name="lengthValue" type="number" inputmode="decimal" min="0.1" max="999" step="0.1" value="${existing?.lengthValue ?? ''}">
+          <select name="lengthUnit" class="gear-unit-select" aria-label="${t('gearLureLength')}">
+            <option value="cm" ${unit === 'cm' ? 'selected' : ''}>cm</option>
+            <option value="in" ${unit === 'in' ? 'selected' : ''}>in</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-field">
+        <span>${t('gearLureWeight')}</span>
+        <div class="gear-unit-input">
+          <input name="weightG" type="number" inputmode="decimal" min="0.1" max="999" step="0.1" value="${existing?.weightG ?? ''}">
+          <span class="gear-unit-suffix">g</span>
+        </div>
+      </div>`;
+  } else {
+    extraFieldsHtml = `
+      <label class="form-field full">
+        <span>${t('gearSpec')}</span>
+        <input name="spec" maxlength="120" value="${esc(existing?.spec || '')}">
+      </label>`;
+  }
+
   openDialog(
-    t(id ? 'edit' : 'newGear'),
-    `<form id="gear-form" data-id="${id || ''}">
-      <div class="dialog-body">
+    t(titleKey),
+    `<form id="gear-item-form" data-id="${existing?.id || ''}" data-category="${cat}" novalidate>
+      <div class="dialog-body" style="display:grid;gap:12px">
+        <div id="gear-form-error" class="form-alert" role="alert" hidden></div>
         <div class="form-grid">
-          <label class="form-field full"><span>${t('gearTitle')} *</span><input name="name" maxlength="60" value="${esc(loc(g.name))}" required></label>
-          <label class="form-field full"><span>${t('method')} *</span><select name="method" required>${Object.keys(METHODS).map(k => `<option value="${k}" ${g.method === k ? 'selected' : ''}>${methodName(k)}</option>`).join('')}</select></label>
-          ${['rod', 'reel', 'line', 'lure'].map(k => `<label class="form-field"><span>${t(k)}</span><input name="${k}" maxlength="90" value="${esc(g[k])}"></label>`).join('')}
+          <label class="form-field full">
+            <span>${t('gearModelName')} *</span>
+            <input name="name" maxlength="80" value="${esc(existing?.name || '')}" required>
+          </label>
+          <label class="form-field full">
+            <span>${t('gearBrand')}</span>
+            <input name="brand" maxlength="60" value="${esc(existing?.brand || '')}">
+          </label>
+          ${extraFieldsHtml}
         </div>
       </div>
       <div class="dialog-footer">
+        ${existing ? `<button type="button" class="btn caution" data-action="delete-gear-item" data-id="${existing.id}">${icon('trash')}<span>${t('gearDeleteItem')}</span></button>` : ''}
+        <span class="spacer"></span>
         <button type="button" class="btn" data-action="close">${t('cancel')}</button>
-        <button type="submit" class="btn primary">${t('save')}</button>
+        <button type="submit" class="btn primary">${t('settingsSave')}</button>
+      </div>
+    </form>`
+  );
+}
+
+function gearSetupForm(id = null) {
+  const existing = id ? gearSetups.find(x => x.id === id) : null;
+  const rods = visibleGearItems('rod');
+  const reels = visibleGearItems('reel');
+  const lures = visibleGearItems('lure');
+  const missingMin = rods.length === 0 || reels.length === 0;
+
+  openDialog(
+    t(existing ? 'gearEditSetup' : 'gearNewSetup'),
+    `<form id="gear-setup-form" data-id="${existing?.id || ''}" novalidate>
+      <div class="dialog-body" style="display:grid;gap:12px">
+        <div id="gear-form-error" class="form-alert" role="alert" ${missingMin ? '' : 'hidden'}>${missingMin ? `${icon('alert')}<span>${t('gearSetupNeedMin')}</span>` : ''}</div>
+        <div class="form-grid">
+          <label class="form-field full">
+            <span>${t('gearSetupName')} *</span>
+            <input name="name" maxlength="60" value="${esc(existing ? loc(existing.name) : '')}" required>
+          </label>
+          <label class="form-field full">
+            <span>1. ${t('rod')} *</span>
+            <select name="rodId" required>
+              <option value="">${state.language === 'zh' ? '選擇釣竿' : 'Select a rod'}</option>
+              ${rods.map(r => `<option value="${r.id}" ${existing?.rodId === r.id ? 'selected' : ''}>${esc(r.name)}${r.brand ? ` · ${esc(r.brand)}` : ''}</option>`).join('')}
+            </select>
+          </label>
+          <label class="form-field full">
+            <span>2. ${t('reel')} *</span>
+            <select name="reelId" required>
+              <option value="">${state.language === 'zh' ? '選擇捲線器' : 'Select a reel'}</option>
+              ${reels.map(r => `<option value="${r.id}" ${existing?.reelId === r.id ? 'selected' : ''}>${esc(r.name)}${r.brand ? ` · ${esc(r.brand)}` : ''}</option>`).join('')}
+            </select>
+          </label>
+          <label class="form-field full">
+            <span>3. ${t('lure')}</span>
+            <select name="lureId">
+              <option value="">${t('gearOptionalLure')}</option>
+              ${lures.map(l => `<option value="${l.id}" ${existing?.lureId === l.id ? 'selected' : ''}>${esc(l.name)}${l.brand ? ` · ${esc(l.brand)}` : ''}</option>`).join('')}
+            </select>
+          </label>
+          <label class="row spread full" style="grid-column:1/-1;font-size:13px;padding:4px 2px;cursor:pointer">
+            <span>${t('gearSetPrimary')}</span>
+            <input type="checkbox" class="switch-input" name="isPrimary" ${existing?.isPrimary ? 'checked' : ''}>
+          </label>
+        </div>
+      </div>
+      <div class="dialog-footer">
+        ${existing ? `<button type="button" class="btn caution" data-action="delete-gear-setup" data-id="${existing.id}">${icon('trash')}<span>${t('gearDeleteSetup')}</span></button>` : ''}
+        <span class="spacer"></span>
+        <button type="button" class="btn" data-action="close">${t('cancel')}</button>
+        <button type="submit" class="btn primary" ${missingMin ? 'disabled' : ''}>${t('settingsSave')}</button>
       </div>
     </form>`
   );
@@ -1563,6 +3682,9 @@ function handleClick(e) {
       comboboxOpen = false;
       renderComboboxList();
     }
+    if (state.attachDeckOpen && e.target.closest('#attach-deck-panel')) {
+      setAttachDeckOpen(false);
+    }
     return;
   }
 
@@ -1590,7 +3712,39 @@ function handleClick(e) {
       state.styleOpen = false;
       render();
       break;
+    case 'open-settings':
+      state.accountOpen = false;
+      state.styleOpen = false;
+      state.settingsLangDraft = state.language;
+      state.settingsUsernameDraft = state.username;
+      navigate('settings');
+      break;
+    case 'settings-back':
+      state.settingsLangDraft = state.language;
+      state.settingsUsernameDraft = state.username;
+      navigate('home');
+      break;
+    case 'settings-save-prompt':
+      openSettingsConfirmDialog();
+      break;
+    case 'settings-confirm-save': {
+      try {
+        localStorage.setItem(STORAGE_LANG_KEY, state.settingsLangDraft);
+      } catch {
+        const errEl = dialog.querySelector('#settings-storage-error');
+        if (errEl) errEl.hidden = false;
+        break;
+      }
+      document.documentElement.lang = state.settingsLangDraft === 'zh' ? 'zh-Hant' : 'en';
+      const url = new URL(location.href);
+      url.searchParams.delete('lang');
+      history.replaceState(null, '', url);
+      location.reload();
+      break;
+    }
     case 'sign-out':
+      stopDailyBriefStream();
+      stopAiChatStream();
       state.accountOpen = false;
       state.loggedIn = false;
       render();
@@ -1599,17 +3753,9 @@ function handleClick(e) {
       state.loggedIn = true;
       render();
       break;
-    case 'toggle-lang':
-    case 'set-lang': {
-      state.language = action === 'set-lang' ? btn.dataset.lang : (state.language === 'zh' ? 'en' : 'zh');
-      const url = new URL(location.href);
-      url.searchParams.set('lang', state.language);
-      history.replaceState(null, '', url);
-      render();
-      break;
-    }
     case 'select-day':
       state.dayIndex = Number(btn.dataset.day);
+      state.briefAdviceIndex = 0;
       render();
       break;
     case 'weather-day':
@@ -1625,6 +3771,7 @@ function handleClick(e) {
       break;
     case 'select-location':
       state.water = Number(id);
+      state.briefAdviceIndex = 0;
       dialog.close();
       render();
       break;
@@ -1684,11 +3831,6 @@ function handleClick(e) {
     case 'detail-photo':
       catchDetail(id, Number(btn.dataset.index));
       break;
-    case 'detail-lang':
-      state.language = state.language === 'zh' ? 'en' : 'zh';
-      render();
-      catchDetail(id, Number(btn.dataset.index));
-      break;
     case 'detail-full':
       showFullPhoto(dialog);
       break;
@@ -1700,6 +3842,12 @@ function handleClick(e) {
       break;
     case 'confirm-delete':
       catches = catches.filter(c => c.id !== id);
+      state.briefCache = {};
+      if (state.briefStream) {
+        state.briefStream.timers.forEach(clearTimeout);
+        state.briefStream = null;
+      }
+      state.attachments = state.attachments.filter(a => !(a.kind === 'catch' && a.id === id));
       dialog.close();
       render();
       toast(t('deletedToast'));
@@ -1791,15 +3939,159 @@ function handleClick(e) {
       break;
     }
     case 'new-gear':
-      gearForm();
+    case 'new-gear-setup':
+      gearSetupForm();
       break;
     case 'edit-gear':
-      gearForm(id);
+    case 'edit-gear-setup':
+      gearSetupForm(id);
       break;
+    case 'new-gear-item':
+      gearItemForm(btn.dataset.category);
+      break;
+    case 'edit-gear-item':
+      gearItemForm(null, id);
+      break;
+    case 'delete-gear-item': {
+      const target = gearItems.find(i => i.id === id);
+      if (!target) break;
+      if (target.category === 'rod' || target.category === 'reel') {
+        const blockers = gearSetups.filter(s => s.rodId === id || s.reelId === id);
+        if (blockers.length) {
+          const errEl = dialog.querySelector('#gear-form-error');
+          if (errEl) {
+            errEl.hidden = false;
+            errEl.innerHTML = `${icon('alert')}<span>${t('gearItemInUseErr')}${esc(blockers.map(s => loc(s.name)).join('、'))}</span>`;
+          }
+          break;
+        }
+      } else if (target.category === 'lure') {
+        gearSetups = gearSetups.map(s => (s.lureId === id ? { ...s, lureId: '' } : s));
+      }
+      gearItems = gearItems.filter(i => i.id !== id);
+      dialog.close();
+      render();
+      toast(t('gearDeletedToast'));
+      break;
+    }
+    case 'delete-gear-setup': {
+      gearSetups = gearSetups.filter(s => s.id !== id);
+      catches = catches.map(c => (c.gear === id ? { ...c, gear: '' } : c));
+      state.attachments = state.attachments.filter(a => !(a.kind === 'gear' && a.id === id));
+      dialog.close();
+      render();
+      toast(t('gearDeletedToast'));
+      break;
+    }
     case 'discuss-gear':
       state.gear = id;
       state.context.gear = true;
+      if (!isAttached('gear', id) && state.attachments.length < 3) {
+        state.attachments.push({ kind: 'gear', id });
+      }
       navigate('ai');
+      break;
+    case 'generate-brief':
+      startDailyBriefStream(false);
+      break;
+    case 'regenerate-brief':
+      startDailyBriefStream(true);
+      break;
+    case 'stop-brief':
+      stopDailyBriefStream();
+      break;
+    case 'brief-advice-prev':
+      setBriefAdviceIndex(state.briefAdviceIndex - 1);
+      break;
+    case 'brief-advice-next':
+      setBriefAdviceIndex(state.briefAdviceIndex + 1);
+      break;
+    case 'brief-advice-dot':
+      setBriefAdviceIndex(Number(btn.dataset.index));
+      break;
+    case 'set-ai-profile':
+      state.aiProfileMode = id;
+      state.attachments = state.attachments.filter(a => (a.kind === 'catch' ? aiHasLogs() : aiHasGear()));
+      state.attachDeckIndex = 0;
+      render();
+      break;
+    case 'clear-chat':
+      state.messages = [];
+      state.chatClearedManually = true;
+      render();
+      toast(t('clearChatToast'));
+      break;
+    case 'stop-chat':
+      stopAiChatStream();
+      break;
+    case 'toggle-trace': {
+      const targetMsg = state.messages[Number(id)];
+      if (targetMsg) {
+        targetMsg.traceOpen = !targetMsg.traceOpen;
+        render();
+      }
+      break;
+    }
+    case 'toggle-attach-deck':
+      setAttachDeckOpen(!state.attachDeckOpen);
+      break;
+    case 'attach-tab':
+      state.attachDeckTab = id;
+      state.attachDeckIndex = 0;
+      state.attachTouchRevealId = null;
+      syncAttachDeckDom({ rebuildTab: true });
+      break;
+    case 'deck-prev': {
+      const items = deckItemsForTab(state.attachDeckTab);
+      if (items.length) {
+        state.attachDeckIndex = (state.attachDeckIndex - 1 + items.length) % items.length;
+        state.attachTouchRevealId = null;
+        syncAttachDeckDom();
+      }
+      break;
+    }
+    case 'deck-next': {
+      const items = deckItemsForTab(state.attachDeckTab);
+      if (items.length) {
+        state.attachDeckIndex = (state.attachDeckIndex + 1) % items.length;
+        state.attachTouchRevealId = null;
+        syncAttachDeckDom();
+      }
+      break;
+    }
+    case 'deck-card-click': {
+      const clickedIndex = Number(btn.dataset.index);
+      const kind = btn.dataset.kind;
+      const items = deckItemsForTab(state.attachDeckTab);
+      const currentCenter = items.length ? ((state.attachDeckIndex % items.length) + items.length) % items.length : 0;
+      const cardKey = `${kind}:${id}`;
+      if (clickedIndex !== currentCenter) {
+        // Clicking any flanking card smoothly glides it to center focus in place
+        state.attachDeckIndex = clickedIndex;
+        state.attachTouchRevealId = cardKey;
+      } else {
+        // Clicking the center focused card toggles attachment in place
+        toggleAttachment(kind, id);
+        state.attachTouchRevealId = cardKey;
+      }
+      syncAttachDeckDom();
+      break;
+    }
+    case 'deck-toggle-center': {
+      const items = deckItemsForTab(state.attachDeckTab);
+      if (items.length) {
+        const idx = ((state.attachDeckIndex % items.length) + items.length) % items.length;
+        toggleAttachment(items[idx].kind, items[idx].id);
+        syncAttachDeckDom();
+      }
+      break;
+    }
+    case 'remove-attachment':
+      state.attachments = state.attachments.filter(
+        a => !(a.kind === btn.dataset.kind && a.id === id)
+      );
+      if (state.attachDeckOpen) syncAttachDeckDom();
+      else syncComposerAttachmentsDom();
       break;
     case 'prompt':
       sendAiMessage(t(id), id);
@@ -1813,7 +4105,7 @@ function handleClick(e) {
 
 function handleSubmit(e) {
   const form = e.target;
-  if (!['catch-form', 'gear-form', 'chat-form'].includes(form.id)) return;
+  if (!['catch-form', 'gear-item-form', 'gear-setup-form', 'chat-form', 'settings-profile-form'].includes(form.id)) return;
   e.preventDefault();
 
   if (form.id === 'chat-form') {
@@ -1851,6 +4143,13 @@ function handleSubmit(e) {
     else catches.unshift(record);
     if (catchPositionDraft) state.pin = record.id;
 
+    // Invalidate daily brief cache when personal catches change (mirrors backend catch_logs_fingerprint)
+    state.briefCache = {};
+    if (state.briefStream) {
+      state.briefStream.timers.forEach(clearTimeout);
+      state.briefStream = null;
+    }
+
     document.getElementById('editor').close();
     render();
     toast(t('savedToast'));
@@ -1858,15 +4157,133 @@ function handleSubmit(e) {
     return;
   }
 
-  if (form.id === 'gear-form') {
+  if (form.id === 'settings-profile-form') {
+    const nextName = state.settingsUsernameDraft.trim().slice(0, 40);
+    if (!nextName || nextName === state.username) return;
+    state.username = nextName;
+    state.settingsUsernameDraft = nextName;
+    try {
+      localStorage.setItem(STORAGE_USERNAME_KEY, nextName);
+    } catch {
+      // Non-fatal in demo
+    }
+    render();
+    toast(t('settingsProfileSaved'));
+    return;
+  }
+
+  if (form.id === 'gear-item-form') {
     const data = Object.fromEntries(new FormData(form).entries());
-    const item = { ...data, id: form.dataset.id || `local-g-${Date.now()}` };
-    if (form.dataset.id) gears = gears.map(g => (g.id === item.id ? item : g));
-    else gears.push(item);
-    state.gear = item.id;
+    const errEl = document.getElementById('gear-form-error');
+    const showGearErr = msg => {
+      if (errEl) {
+        errEl.hidden = false;
+        errEl.innerHTML = `${icon('alert')}<span>${msg}</span>`;
+      }
+    };
+    const name = String(data.name || '').trim();
+    if (!name) { showGearErr(`${t('gearModelName')} *`); return; }
+
+    const cat = form.dataset.category || 'rod';
+    const base = {
+      id: form.dataset.id || `local-gi-${Date.now()}`,
+      category: cat,
+      name,
+      brand: String(data.brand || '').trim(),
+    };
+
+    let item = base;
+    if (cat === 'rod') {
+      const rodType = String(data.rodType || '');
+      if (rodType !== 'spinning' && rodType !== 'casting') {
+        showGearErr(t('gearRodTypeRequired'));
+        return;
+      }
+      const rawMin = String(data.lureWeightMinG || '').trim();
+      const rawMax = String(data.lureWeightMaxG || '').trim();
+      const minG = rawMin === '' ? null : Number(rawMin);
+      const maxG = rawMax === '' ? null : Number(rawMax);
+      if (
+        (minG !== null && (!Number.isFinite(minG) || minG < 0.1 || minG > 999)) ||
+        (maxG !== null && (!Number.isFinite(maxG) || maxG < 0.1 || maxG > 999)) ||
+        (minG !== null && maxG !== null && minG > maxG)
+      ) {
+        showGearErr(t('gearCastWeightInvalid'));
+        return;
+      }
+      const rawFt = String(data.lengthFeet || '').trim();
+      const rawIn = String(data.lengthInches || '').trim();
+      const lengthFeet = rawFt === '' ? null : Number(rawFt);
+      const lengthInches = rawIn === '' ? (lengthFeet !== null ? 0 : null) : Number(rawIn);
+      if (
+        (lengthFeet === null && lengthInches !== null) ||
+        (lengthFeet !== null && (!Number.isInteger(lengthFeet) || lengthFeet < 1 || lengthFeet > 30)) ||
+        (lengthInches !== null && (!Number.isInteger(lengthInches) || lengthInches < 0 || lengthInches > 11))
+      ) {
+        showGearErr(t('gearRodLengthInvalid'));
+        return;
+      }
+      const power = String(data.power || '').trim() || null;
+      item = { ...base, rodType, lureWeightMinG: minG, lureWeightMaxG: maxG, lengthFeet, lengthInches, power };
+    } else if (cat === 'lure') {
+      const rawLen = String(data.lengthValue || '').trim();
+      const rawW = String(data.weightG || '').trim();
+      const lengthValue = rawLen === '' ? null : Number(rawLen);
+      const lengthUnit = lengthValue !== null ? (String(data.lengthUnit || 'cm') === 'in' ? 'in' : 'cm') : null;
+      const weightG = rawW === '' ? null : Number(rawW);
+      if (
+        (lengthValue !== null && (!Number.isFinite(lengthValue) || lengthValue <= 0 || lengthValue > 999)) ||
+        (weightG !== null && (!Number.isFinite(weightG) || weightG < 0.1 || weightG > 999))
+      ) {
+        showGearErr(t('gearLureSpecInvalid'));
+        return;
+      }
+      item = { ...base, lengthValue, lengthUnit, weightG };
+    } else {
+      item = { ...base, spec: String(data.spec || '').trim() };
+    }
+
+    if (form.dataset.id) gearItems = gearItems.map(i => (i.id === item.id ? item : i));
+    else gearItems.push(item);
     document.getElementById('editor').close();
     render();
-    toast(t('savedToast'));
+    toast(t('gearSavedToast'));
+    return;
+  }
+
+  if (form.id === 'gear-setup-form') {
+    const fd = new FormData(form);
+    const name = String(fd.get('name') || '').trim();
+    const rodId = String(fd.get('rodId') || '');
+    const reelId = String(fd.get('reelId') || '');
+    const lureId = String(fd.get('lureId') || '');
+    const isPrimary = fd.get('isPrimary') === 'on';
+    const errEl = document.getElementById('gear-form-error');
+    if (!name || !rodId || !reelId) {
+      if (errEl) {
+        errEl.hidden = false;
+        errEl.innerHTML = `${icon('alert')}<span>${t('gearSetupNeedMin')}</span>`;
+      }
+      return;
+    }
+    const existing = form.dataset.id ? gearSetups.find(s => s.id === form.dataset.id) : null;
+    const setup = {
+      id: existing?.id || `local-gs-${Date.now()}`,
+      name: [name, name],
+      rodId,
+      reelId,
+      lureId,
+      isPrimary,
+    };
+    if (isPrimary) {
+      gearSetups = gearSetups.map(s => ({ ...s, isPrimary: false }));
+    }
+    if (existing) gearSetups = gearSetups.map(s => (s.id === setup.id ? setup : s));
+    else gearSetups.unshift(setup);
+    state.gear = setup.id;
+    document.getElementById('editor').close();
+    render();
+    toast(t('gearSavedToast'));
   }
 }
 
@@ -1897,6 +4314,11 @@ document.addEventListener('compositionstart', () => { isComposing = true; });
 document.addEventListener('compositionend', () => { isComposing = false; });
 
 document.addEventListener('focusin', e => {
+  if (e.target.id === 'settings-username-input') {
+    state.settingsUsernameDraft = e.target.value;
+    const saveBtn = document.getElementById('settings-profile-save');
+    if (saveBtn) saveBtn.disabled = !isSettingsProfileDirty();
+  }
   if (e.target.id === 'species-input') {
     comboboxOpen = true;
     renderComboboxList();
@@ -1921,6 +4343,11 @@ document.addEventListener('input', e => {
         ${state.water === i ? icon('check') : ''}
       </button>`).join('');
   }
+  if (e.target.id === 'settings-username-input') {
+    state.settingsUsernameDraft = e.target.value;
+    const saveBtn = document.getElementById('settings-profile-save');
+    if (saveBtn) saveBtn.disabled = !isSettingsProfileDirty();
+  }
   if (e.target.id === 'species-input') {
     speciesQueryDraft = e.target.value;
     selectedSpeciesDraft = '';
@@ -1931,6 +4358,33 @@ document.addEventListener('input', e => {
 });
 
 document.addEventListener('keydown', e => {
+  if (e.target.id === 'chat-input' && e.key === 'Enter' && !e.shiftKey && !isComposing) {
+    e.preventDefault();
+    sendAiMessage(e.target.value || '');
+    return;
+  }
+
+  if (state.attachDeckOpen && state.view === 'ai' && !isComposing) {
+    const tag = e.target?.tagName;
+    const isTyping = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      setAttachDeckOpen(false);
+      return;
+    }
+    if (!isTyping && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+      const items = deckItemsForTab(state.attachDeckTab);
+      if (items.length) {
+        e.preventDefault();
+        const delta = e.key === 'ArrowRight' ? 1 : -1;
+        state.attachDeckIndex = (state.attachDeckIndex + delta + items.length) % items.length;
+        state.attachTouchRevealId = null;
+        syncAttachDeckDom();
+        return;
+      }
+    }
+  }
+
   if (e.target.id === 'species-input' && !isComposing) {
     const items = filteredSpecies(speciesQueryDraft);
     if (e.key === 'ArrowDown') {
@@ -1958,16 +4412,38 @@ document.addEventListener('keydown', e => {
   }
 });
 
+document.addEventListener('input', e => {
+  if (e.target.id === 'rod-length-ft' || e.target.id === 'rod-length-in') {
+    const ftEl = document.getElementById('rod-length-ft');
+    const inEl = document.getElementById('rod-length-in');
+    const outEl = document.getElementById('rod-length-cm-preview');
+    if (outEl && ftEl && inEl) {
+      const cm = computeRodLengthCm(ftEl.value.trim(), inEl.value.trim());
+      outEl.textContent = cm != null ? `${cm} cm` : '— cm';
+    }
+  }
+});
+
 document.addEventListener('change', e => {
   if (e.target.id === 'empty-toggle') {
+    stopDailyBriefStream();
+    stopAiChatStream();
     state.empty = e.target.checked;
     state.messages = [];
+    state.attachments = [];
+    state.attachDeckOpen = false;
+    state.briefCache = {};
     state.query = '';
     state.logFilter = 'all';
     render();
   }
   if (e.target.dataset.context) {
     state.context[e.target.dataset.context] = e.target.checked;
+  }
+  if (e.target.id === 'settings-lang-select') {
+    state.settingsLangDraft = e.target.value === 'en' ? 'en' : 'zh';
+    const saveBtn = document.getElementById('settings-lang-save');
+    if (saveBtn) saveBtn.disabled = state.settingsLangDraft === state.language;
   }
   if (e.target.id === 'photo-input') handlePhotoFiles(e.target, false);
   if (e.target.id === 'photo-input-add') handlePhotoFiles(e.target, true);
@@ -1986,7 +4462,15 @@ editor.addEventListener('close', () => {
 
 function handleHash() {
   const v = location.hash.slice(1);
-  state.view = ['home', 'map', 'logs', 'gear', 'ai'].includes(v) ? v : 'home';
+  const nextView = ['home', 'map', 'logs', 'gear', 'ai', 'settings'].includes(v) ? v : 'home';
+  if (nextView !== state.view) {
+    state.settingsLangDraft = state.language;
+    state.settingsUsernameDraft = state.username;
+  }
+  state.view = nextView;
+  if (state.view === 'ai' && !state.messages.length && !state.empty && !state.chatClearedManually) {
+    state.messages = buildSeededChatDemo();
+  }
   render();
   window.scrollTo(0, 0);
 }
@@ -1996,6 +4480,48 @@ window.addEventListener('pagehide', () => {
   for (const u of ownedUrls) URL.revokeObjectURL(u);
   ownedUrls.clear();
 });
+
+let deckTouchStartX = null;
+let briefAdviceTouchStartX = null;
+document.addEventListener('touchstart', e => {
+  const card = e.target.closest?.('.deck-card');
+  if (card) {
+    document.querySelectorAll('.deck-card.touch-revealed').forEach(el => {
+      if (el !== card) el.classList.remove('touch-revealed');
+    });
+    card.classList.add('touch-revealed');
+    state.attachTouchRevealId = `${card.dataset.kind}:${card.dataset.id}`;
+  }
+  const stage = e.target.closest?.('#attach-deck-stage');
+  if (stage && e.touches?.length === 1) {
+    deckTouchStartX = e.touches[0].clientX;
+  }
+  const adviceViewport = e.target.closest?.('#home-brief-advice-viewport');
+  if (adviceViewport && e.touches?.length === 1) {
+    briefAdviceTouchStartX = e.touches[0].clientX;
+  }
+}, { passive: true });
+
+document.addEventListener('touchend', e => {
+  if (briefAdviceTouchStartX !== null) {
+    const endX = e.changedTouches?.[0]?.clientX ?? briefAdviceTouchStartX;
+    const dx = endX - briefAdviceTouchStartX;
+    briefAdviceTouchStartX = null;
+    if (Math.abs(dx) >= 32) {
+      setBriefAdviceIndex(state.briefAdviceIndex + (dx < 0 ? 1 : -1));
+    }
+  }
+  if (deckTouchStartX === null) return;
+  const endX = e.changedTouches?.[0]?.clientX ?? deckTouchStartX;
+  const dx = endX - deckTouchStartX;
+  deckTouchStartX = null;
+  if (Math.abs(dx) < 36) return;
+  const items = deckItemsForTab(state.attachDeckTab);
+  if (!items.length) return;
+  state.attachDeckIndex = (state.attachDeckIndex + (dx < 0 ? 1 : -1) + items.length) % items.length;
+  state.attachTouchRevealId = null;
+  syncAttachDeckDom();
+}, { passive: true });
 
 applyStyle(state.style);
 handleHash();

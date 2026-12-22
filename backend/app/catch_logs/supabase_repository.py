@@ -8,10 +8,19 @@ from app.db.client import SupabaseRestClient
 from app.db.errors import DatabaseUnavailableError
 from app.fish_species.supabase_repository import SPECIES_COLUMNS
 
+GEAR_SETUP_EMBED = (
+    "gear_setup:gear_setups!catch_logs_gear_setup_id_fkey("
+    "id,name,"
+    "rod:gear_rods(name),"
+    "reel:gear_reels(name),"
+    "lure:gear_lures(name)"
+    ")"
+)
 SELECT_COLUMNS = (
-    "id,user_id,species_id,caught_at,length_cm,weight_g,"
+    "id,user_id,species_id,gear_setup_id,caught_at,length_cm,weight_g,"
     "fishing_method,notes,latitude,longitude,created_at,updated_at,"
-    f"species:fish_species({SPECIES_COLUMNS})"
+    f"species:fish_species({SPECIES_COLUMNS}),"
+    f"{GEAR_SETUP_EMBED}"
 )
 MARKER_COLUMNS = f"id,latitude,longitude,caught_at,species:fish_species({SPECIES_COLUMNS})"
 CatchRow = TypeVar("CatchRow", CatchLogRecord, CatchMapMarker)
@@ -26,8 +35,25 @@ class SupabaseCatchLogsRepository:
         self._client = client
 
     @staticmethod
+    def _normalize_gear_setup(raw_setup: Any) -> Any:
+        """將 PostgREST 巢狀套裝關聯整理為平面的 GearSetupSummary 結構。"""
+
+        if not isinstance(raw_setup, dict) or "rod_name" in raw_setup:
+            return raw_setup
+        rod = raw_setup.get("rod")
+        reel = raw_setup.get("reel")
+        lure = raw_setup.get("lure")
+        return {
+            "id": raw_setup.get("id"),
+            "name": raw_setup.get("name"),
+            "rod_name": rod.get("name") if isinstance(rod, dict) else None,
+            "reel_name": reel.get("name") if isinstance(reel, dict) else None,
+            "lure_name": lure.get("name") if isinstance(lure, dict) else None,
+        }
+
+    @staticmethod
     def _parse_rows(rows: Any, model: type[CatchRow]) -> list[CatchRow]:
-        """將資料庫經緯度組成 location，並驗證 PostgREST 回應。"""
+        """將資料庫經緯度與裝備摘要轉成標準模型，並驗證 PostgREST 回應。"""
 
         if not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows):
             raise DatabaseUnavailableError("Supabase returned invalid catch log rows.")
@@ -38,7 +64,12 @@ class SupabaseCatchLogsRepository:
                 location = None
                 if latitude is not None or longitude is not None:
                     location = {"latitude": latitude, "longitude": longitude}
-                records.append(model.model_validate({**row, "location": location}))
+                parsed = {**row, "location": location}
+                if "gear_setup" in row:
+                    parsed["gear_setup"] = SupabaseCatchLogsRepository._normalize_gear_setup(
+                        row.get("gear_setup")
+                    )
+                records.append(model.model_validate(parsed))
         except ValidationError as error:
             raise DatabaseUnavailableError("Supabase returned an invalid catch log.") from error
         return records

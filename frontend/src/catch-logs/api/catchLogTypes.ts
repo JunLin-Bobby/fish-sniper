@@ -1,4 +1,5 @@
 import type { FishSpecies } from '../../fish-species/api/fishSpeciesApi.ts'
+import type { GearSetupSummary } from '../../gear/api/gearTypes.ts'
 
 export const fishingMethods = ['lure', 'front_strike', 'bottom', 'hand_pole', 'fly_fishing', 'other'] as const
 export type FishingMethod = typeof fishingMethods[number]
@@ -14,6 +15,7 @@ export type CatchLogInput = {
   fishing_method: FishingMethod
   notes: string | null
   location?: CatchLocation | null
+  gear_setup_id?: string | null
 }
 
 export type CatchLog = Omit<CatchLogInput, 'species_id' | 'fishing_method'> & {
@@ -25,6 +27,8 @@ export type CatchLog = Omit<CatchLogInput, 'species_id' | 'fishing_method'> & {
   updated_at: string
   species: FishSpecies | null
   location: CatchLocation | null
+  gear_setup_id: string | null
+  gear_setup: GearSetupSummary | null
 }
 
 export type CatchLogPage = {

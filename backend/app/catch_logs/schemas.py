@@ -11,11 +11,16 @@ from pydantic import (
 )
 
 from app.fish_species.schemas import FishSpecies
+from app.gear.schemas import GearSetupSummary
 
 PositiveMeasurement = Annotated[float, Field(gt=0, allow_inf_nan=False)]
 Latitude = Annotated[float, Field(ge=-90, le=90, allow_inf_nan=False)]
 Longitude = Annotated[float, Field(ge=-180, le=180, allow_inf_nan=False)]
 FishingMethod = Literal["lure", "front_strike", "bottom", "hand_pole", "fly_fishing", "other"]
+
+
+class GearSetupSelectionError(ValueError):
+    """指定的裝備套裝不存在或不屬於目前使用者。"""
 
 
 class CatchLocation(BaseModel):
@@ -36,6 +41,7 @@ class CatchLogOptionalFields(BaseModel):
     weight_g: PositiveMeasurement | None = None
     notes: str | None = Field(default=None, max_length=2000)
     location: CatchLocation | None = None
+    gear_setup_id: UUID | None = None
 
     @field_validator("notes")
     @classmethod
@@ -85,13 +91,16 @@ class CatchLogRecord(CatchLogOptionalFields):
     species_id: UUID | None = None
     fishing_method: FishingMethod | None = None
     species: FishSpecies | None = None
+    gear_setup: GearSetupSummary | None = None
 
     @model_validator(mode="after")
     def validate_species_relation(self) -> Self:
-        """關聯 ID 與嵌入資料必須一致，避免供應商異常被顯示成未指定魚種。"""
+        """關聯 ID 與嵌入資料必須一致，避免供應商異常被顯示成未指定魚種或裝備。"""
 
         if self.species_id != (self.species.id if self.species else None):
             raise ValueError("Species relation does not match species_id.")
+        if self.gear_setup_id != (self.gear_setup.id if self.gear_setup else None):
+            raise ValueError("Gear setup relation does not match gear_setup_id.")
         return self
 
 

@@ -5,7 +5,6 @@ import { GoogleSignInButton } from '../components/GoogleSignInButton.tsx'
 import { Card } from '../../components/ui/card.tsx'
 import { readGoogleOAuthPublicConfig } from '../../config/env.ts'
 import { beginGoogleOAuthAuthorizationFlowFromBrowser } from '../lib/googleOAuthPkce.ts'
-import { LanguageSwitcher } from '../../i18n/LanguageSwitcher.tsx'
 
 // 顯示登入入口，使用者點擊後開始 Google OAuth 授權流程。
 export function SignInPage() {
@@ -32,7 +31,6 @@ export function SignInPage() {
     <main className="relative grid min-h-dvh place-items-center px-4 py-10 text-(--fs-ink)">
       <Card asChild className="w-full max-w-md rounded-2xl bg-card p-6 shadow-(--fs-dialog-shadow) sm:p-8">
         <section>
-          <div className="mb-5 flex justify-end"><LanguageSwitcher segmented /></div>
           <div className="mb-6 flex flex-col items-center text-center">
             <span className="mb-4 block size-20 overflow-hidden rounded-[18px] border border-(--fs-green-line) bg-white">
               <img src="/images/logo-crystal-bass.jpg" alt="" className="size-full scale-125 object-cover" />

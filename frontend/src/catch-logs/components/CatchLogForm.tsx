@@ -9,6 +9,8 @@ import { useLayoutEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { FishSpeciesPicker } from '../../fish-species/components/FishSpeciesPicker.tsx'
+import type { GearSetup } from '../../gear/api/gearTypes.ts'
+import { formatGearSetupOption } from '../../gear/lib/gearPresentation.ts'
 import { fishingMethods, type CatchLocation, type CatchLog, type CatchLogInput, type FishingMethod } from '../api/catchLogTypes.ts'
 import { toLocalDateTimeInput } from '../lib/catchLogPresentation.ts'
 import { usePhotoCaptureTime } from '../hooks/usePhotoCaptureTime.ts'
@@ -26,11 +28,10 @@ export function CatchLogForm(props: {
   onSubmit: (input: CatchLogInput, files: File[]) => Promise<void>
   onCancel: () => void
   footer: HTMLElement | null
-  photoExpanded: boolean
-  onExpandPhoto: () => void
   onDeletePhoto: (id: string) => Promise<boolean>
   pickingLocation: boolean
   onPickingLocationChange: (open: boolean) => void
+  gearSetups?: GearSetup[]
 }) {
   const { t } = useTranslation()
   const id = useId()
@@ -41,6 +42,7 @@ export function CatchLogForm(props: {
   const [length, setLength] = useState(props.record?.length_cm?.toString() ?? '')
   const [weight, setWeight] = useState(props.record?.weight_g?.toString() ?? '')
   const [method, setMethod] = useState<FishingMethod | ''>(props.record?.fishing_method ?? '')
+  const [gearSetupId, setGearSetupId] = useState<string>(props.record?.gear_setup_id ?? '')
   const [notes, setNotes] = useState(props.record?.notes ?? '')
   const [validationError, setValidationError] = useState(false)
   const [invalidSize, setInvalidSize] = useState<'length' | 'weight' | null>(null)
@@ -81,7 +83,7 @@ export function CatchLogForm(props: {
   // 驗證必要與數值欄位，將裝置本地時間轉成明確時間點後交給 API。
   async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault()
-    if (props.busy || readingPhotoTime || props.pickingLocation || props.photoExpanded) return
+    if (props.busy || readingPhotoTime || props.pickingLocation) return
     // 保留原有或照片的時間點，避免夏令時間重複小時經本地字串轉換後失真。
     const savedOrPhotoTime = manualTime ? null : props.record?.caught_at ?? photoTime.capturedAt
     const caught = new Date(savedOrPhotoTime ?? `${caughtDate}T${caughtTime}`)
@@ -105,6 +107,7 @@ export function CatchLogForm(props: {
       species_id: speciesId, caught_at: caught.toISOString(),
       length_cm: lengthValue, weight_g: weightValue,
       fishing_method: method, notes: notes.trim() || null,
+      gear_setup_id: gearSetupId || null,
       ...(locationDraft !== undefined ? { location: locationDraft } : {}),
     }, files)
   }
@@ -116,10 +119,9 @@ export function CatchLogForm(props: {
         {props.record
           ? <CatchPhotoGallery logId={props.record.id} apiBaseUrl={props.apiBaseUrl}
               onUnauthorized={props.onUnauthorized} onDelete={props.onDeletePhoto}
-              busy={props.busy} expanded={props.photoExpanded} onExpand={props.onExpandPhoto} />
-          : <CatchPhotoPicker files={files} onChange={setFiles} metadata={photoTime}
-              expanded={props.photoExpanded} onExpand={props.onExpandPhoto} />}
-        <div className="catch-sections" hidden={props.photoExpanded}>
+              busy={props.busy} />
+          : <CatchPhotoPicker files={files} onChange={setFiles} metadata={photoTime} />}
+        <div className="catch-sections">
           <Card asChild className="catch-section rounded-xl">
             <section>
               <h3>{t('catchLogs.reading.fishInfo')}</h3>
@@ -171,9 +173,18 @@ export function CatchLogForm(props: {
                   {fishingMethods.map((value) => <option key={value} value={value}>{t(`catchLogs.methods.${value}`)}</option>)}
                 </NativeSelect>
               </Field>
-              <dl className="catch-value">
-                <div><dt>{t('catchLogs.reading.gear')}</dt><dd>{t('catchLogs.unspecified')}</dd></div>
-              </dl>
+              <Field>
+                <Label htmlFor={`${id}-gear`}>{t('catchLogs.gearSetup')}</Label>
+                <NativeSelect id={`${id}-gear`} value={gearSetupId} onChange={(event) => setGearSetupId(event.target.value)}>
+                  <option value="">{t('catchLogs.noGearSetup')}</option>
+                  {props.record?.gear_setup && !(props.gearSetups ?? []).some(setup => setup.id === props.record?.gear_setup?.id) && (
+                    <option value={props.record.gear_setup.id}>{props.record.gear_setup.name}</option>
+                  )}
+                  {(props.gearSetups ?? []).map((setup) => (
+                    <option key={setup.id} value={setup.id}>{formatGearSetupOption(setup)}</option>
+                  ))}
+                </NativeSelect>
+              </Field>
             </section>
           </Card>
           <Card asChild className="catch-section rounded-xl">

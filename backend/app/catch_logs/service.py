@@ -16,12 +16,14 @@ from app.catch_logs.schemas import (
     CatchLogRecord,
     CatchMapPage,
     CatchMapQuery,
+    GearSetupSelectionError,
 )
 from app.catch_logs.submission_schemas import SubmissionResult
 from app.catch_logs.supabase_repository import SupabaseCatchLogsRepository
 from app.db.errors import DatabaseUnavailableError
 from app.fish_species.schemas import SpeciesSelectionError
 from app.fish_species.supabase_repository import SupabaseFishSpeciesRepository
+from app.gear.supabase_repository import SupabaseGearRepository
 from app.storage.client import StorageUnavailableError
 
 logger = logging.getLogger(__name__)
@@ -35,14 +37,18 @@ class CatchLogService:
     """處理一筆代表一隻魚的私人紀錄，將資料存取委派給 Supabase repository。"""
 
     def __init__(
-        self, repository: SupabaseCatchLogsRepository, photos: CatchPhotoService,
+        self,
+        repository: SupabaseCatchLogsRepository,
+        photos: CatchPhotoService,
         species: SupabaseFishSpeciesRepository,
+        gear: SupabaseGearRepository | None = None,
     ) -> None:
         """注入具體 repository，service 不自行讀取連線設定或建立傳輸 client。"""
 
         self._repository = repository
         self._photos = photos
         self._species = species
+        self._gear = gear
 
     async def _validate_species(self, species_id: UUID | None) -> None:
         """僅接受存在且有效的官方選項；不確定也以目錄 ID 明確表達，不能留空。"""
@@ -52,6 +58,15 @@ class CatchLogService:
         species = await self._species.get_by_id(species_id)
         if species is None or not species.is_active:
             raise SpeciesSelectionError("Select an available fish species or Not sure.")
+
+    async def _validate_gear_setup(self, user_id: UUID, gear_setup_id: UUID | None) -> None:
+        """若魚獲指定裝備套裝，確認該套裝存在且屬於登入使用者。"""
+
+        if gear_setup_id is None or self._gear is None:
+            return
+        setup = await self._gear.get_setup(user_id, gear_setup_id)
+        if setup is None:
+            raise GearSetupSelectionError("Selected gear setup does not belong to user.")
 
     async def create_with_photos(
         self,
@@ -67,6 +82,7 @@ class CatchLogService:
         receipt = await self._repository.get_submission(user_id, submission_id)
         if not receipt or receipt.get("status") != "ready":
             await self._validate_species(payload.species_id)
+            await self._validate_gear_setup(user_id, payload.gear_setup_id)
         photos_service = self._photos
         prepared, hashes = await photos_service.validate_and_prepare(files)
         values = payload.model_dump(mode="json")
@@ -179,6 +195,7 @@ class CatchLogService:
         """只接受白名單欄位，擁有者固定由已驗證的登入身分決定。"""
 
         await self._validate_species(payload.species_id)
+        await self._validate_gear_setup(user_id, payload.gear_setup_id)
         return await self._repository.create(user_id, payload.model_dump(mode="json"))
 
     async def list_for_user(self, user_id: UUID, *, limit: int, offset: int,
@@ -242,6 +259,8 @@ class CatchLogService:
             existing = await self.get_for_user(user_id, log_id)
             if payload.species_id != existing.species_id:
                 await self._validate_species(payload.species_id)
+        if "gear_setup_id" in payload.model_fields_set and payload.gear_setup_id is not None:
+            await self._validate_gear_setup(user_id, payload.gear_setup_id)
         record = await self._repository.update_for_user(
             user_id,
             log_id,

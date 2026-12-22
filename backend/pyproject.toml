@@ -16,6 +16,7 @@ dependencies = [
     "pillow-heif>=1.0.0",
     "python-multipart>=0.0.20",
     "uvicorn[standard]>=0.52.3",
+    "google-genai",
 ]
 
 [dependency-groups]

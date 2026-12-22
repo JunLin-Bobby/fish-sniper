@@ -82,7 +82,7 @@ class SupabaseRestClient:
                 failure = response.json()
             except ValueError:
                 failure = None
-            if isinstance(failure, dict) and failure.get("code") == "23514":
+            if isinstance(failure, dict) and failure.get("code") in {"23514", "23503", "23505"}:
                 raise DatabaseConstraintError(str(failure.get("message", "")))
             raise DatabaseUnavailableError(
                 f"Supabase request failed with HTTP {response.status_code}."

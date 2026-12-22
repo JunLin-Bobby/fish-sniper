@@ -9,7 +9,6 @@ import {
   clearStoredGoogleOAuthRequest,
   readStoredGoogleOAuthRequest,
 } from '../lib/googleOAuthPkce.ts'
-import { LanguageSwitcher } from '../../i18n/LanguageSwitcher.tsx'
 
 // 處理 Google 導回的 callback URL，驗證 state 後將授權碼交給後端完成登入。
 export function GoogleOAuthCallbackPage(props: {
@@ -79,7 +78,6 @@ export function GoogleOAuthCallbackPage(props: {
     <main className="relative grid min-h-dvh place-items-center px-4 py-10 text-(--fs-ink)">
       <Card asChild className="panel-card auth-panel">
         <section>
-          <div className="flex justify-end"><LanguageSwitcher /></div>
           <h1>
             {failure ? t('auth.signInPaused') : t('auth.authenticating')}
           </h1>

@@ -3,6 +3,7 @@ import { Card } from '../../components/ui/card.tsx'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { fishSpeciesName } from '../../fish-species/lib/presentation.ts'
+import { formatGearSetupParts } from '../../gear/lib/gearPresentation.ts'
 import type { CatchLog } from '../api/catchLogTypes.ts'
 import { CatchPhotoGallery } from './CatchPhotoGallery.tsx'
 
@@ -22,8 +23,6 @@ export function CatchLogDetails(props: {
   onApplyPhotoTime: (caughtAt: string) => Promise<boolean>
   onDeletePhoto: (photoId: string) => Promise<boolean>
   busy: boolean
-  photoExpanded: boolean
-  onExpandPhoto: () => void
   onShowOnMap?: () => void
 }) {
   const { t, i18n } = useTranslation()
@@ -40,8 +39,8 @@ export function CatchLogDetails(props: {
   return <article className="catch-detail">
     <CatchPhotoGallery apiBaseUrl={props.apiBaseUrl} logId={record.id}
       busy={props.busy} onUnauthorized={props.onUnauthorized} onApplyTime={props.onApplyPhotoTime}
-      onDelete={props.onDeletePhoto} expanded={props.photoExpanded} onExpand={props.onExpandPhoto} />
-    <div className="catch-sections" hidden={props.photoExpanded}>
+      onDelete={props.onDeletePhoto} />
+    <div className="catch-sections">
       <Card asChild className="catch-section rounded-xl">
         <section>
           <div className="catch-section-heading">
@@ -80,7 +79,14 @@ export function CatchLogDetails(props: {
           <h3>{t('catchLogs.reading.methodGear')}</h3>
           <dl className="catch-field-pair">
             <DetailValue label={t('catchLogs.reading.method')}>{record.fishing_method ? t('catchLogs.methods.' + record.fishing_method) : missing}</DetailValue>
-            <DetailValue label={t('catchLogs.reading.gear')}>{missing}</DetailValue>
+            <DetailValue label={t('catchLogs.reading.gear')}>
+              {record.gear_setup ? (
+                <>
+                  <span>{record.gear_setup.name}</span>
+                  <span className="catch-detail-gear-parts">{formatGearSetupParts(record.gear_setup)}</span>
+                </>
+              ) : missing}
+            </DetailValue>
           </dl>
         </section>
       </Card>

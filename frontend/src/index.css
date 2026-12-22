@@ -97,10 +97,4 @@ button {
 
 .auth-panel { width: min(100%, 26rem); }
 .auth-panel h1 { margin: 24px 0; font-size: 1.75rem; font-weight: 600; }
-.language-options { display: inline-flex; gap: 4px; }
-.language-options [aria-pressed="true"] {
-  border-color: var(--fs-green-line);
-  color: var(--fs-green-soft);
-  background: var(--fs-green-tint);
-}
 :focus-visible { outline: 2px solid var(--fs-green); outline-offset: 2px; }

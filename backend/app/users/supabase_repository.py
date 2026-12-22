@@ -63,6 +63,25 @@ class SupabaseUsersRepository:
             return None
         return self._parse_single_user(rows)
 
+    async def update_display_name(self, user_id: UUID, display_name: str) -> UserRecord:
+        """更新指定使用者的顯示名稱並回傳最新資料列。"""
+
+        now = datetime.now(UTC).isoformat()
+        rows = await self._client.request(
+            "PATCH",
+            "users",
+            params={
+                "id": f"eq.{user_id}",
+                "select": USER_SELECT_COLUMNS,
+            },
+            json={
+                "display_name": display_name,
+                "updated_at": now,
+            },
+            prefer="return=representation",
+        )
+        return self._parse_single_user(rows)
+
     @staticmethod
     def _parse_single_user(rows: Any) -> UserRecord:
         """將 Supabase list response 的第一筆資料驗證成 UserRecord。"""
