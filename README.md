@@ -8,24 +8,27 @@ FishSniper 是一個結合即時淡水氣象預報、私人漁獲紀錄與 GIS �
 
 ```mermaid
 flowchart TB
-  subgraph Client["Frontend · React 19 + TypeScript + Vite 8 + Tailwind CSS 4"]
-    UI["Workspaces\n#home · #map · #logs · #ai · #settings"]
+  User["User Browser\n(Desktop / Mobile HTTPS)"]
+
+  subgraph CF["Cloudflare Pages · Frontend (React 19 + TypeScript + Vite 8 + Tailwind CSS 4)"]
+    UI["Workspaces\n#home · #map · #logs · #gear · #ai · #settings"]
     I18N["i18next Lazy Chunks\nzh-TW / en 動態 import()"]
     SSEClient["Custom SSE Stream Client\nAbortController 中止 + 增量渲染"]
     PhotoClient["Browser Photo Pipeline\nHEIC Web Worker · EXIF / GPS · 提交收據恢復"]
     AuthClient["Google OAuth 2.0 + PKCE\nsessionStorage state + Bearer JWT"]
   end
 
-  subgraph Backend["Backend · Python 3.11 + FastAPI + Pydantic v2"]
+  subgraph Railway["Railway (Docker Container) · Backend (Python 3.11 + FastAPI + Pydantic v2)"]
     AuthMod["Auth & Users\n/auth/google/exchange · GET/PATCH /api/v1/me"]
     WeatherMod["Weather Service\nCachedForecastService (座標四位快取)"]
     CatchMod["Catch Logs & Photos\nPillow/HEIF 轉檔 · Two-Phase Publish · Lifespan 清理"]
+    GearMod["Fishing Gear Module\ngear_rods · gear_reels · gear_lures · gear_setups"]
     SpeciesMod["Fish Species Catalog\n26 種官方淡水魚 + 別名查詢"]
     AgentMod["AI Agent Module (backend/app/aiagent/)\nSSE Router · Orchestrator · 6 Read-Only Tools · Memory & Quota"]
   end
 
-  subgraph Data["Data & Storage · Supabase (Backend-Only Secret Key)"]
-    PG[("PostgreSQL (PostgREST + Atomic RPCs)\nusers · fish_species · catch_logs · catch_log_photos\ncatch_log_submissions · ai_messages · ai_daily_brief_cache · ai_usage_daily")]
+  subgraph Supabase["Supabase · Managed Data & Storage (Backend-Only Secret Key)"]
+    PG[("PostgreSQL (PostgREST + RLS + Atomic RPCs)\nusers · fish_species · catch_logs · catch_log_photos · catch_log_submissions\ngear_rods · gear_reels · gear_lures · gear_setups\nai_messages · ai_daily_brief_cache · ai_usage_daily")]
     Bucket[("Private Storage Bucket\ncatch-photos (Signed URL)")]
   end
 
@@ -36,23 +39,26 @@ flowchart TB
     Gemini["Google Gemini API (google-genai)"]
   end
 
+  User -->|"HTTPS Static Assets (CDN)"| UI
   UI --> I18N
   UI --> AuthClient
   UI --> PhotoClient
   UI --> SSEClient
 
   UI -->|"Map Tiles"| Mapbox
-  AuthClient -->|"PKCE Code Exchange"| AuthMod
-  UI -->|"Bearer JWT"| WeatherMod
-  PhotoClient -->|"Multipart + Submission ID"| CatchMod
-  UI -->|"Bearer JWT"| SpeciesMod
-  SSEClient -->|"POST SSE / GET / DELETE"| AgentMod
+  AuthClient -->|"HTTPS · PKCE Code Exchange"| AuthMod
+  UI -->|"HTTPS · Bearer JWT"| WeatherMod
+  PhotoClient -->|"HTTPS · Multipart + Submission ID"| CatchMod
+  UI -->|"HTTPS · Bearer JWT"| GearMod
+  UI -->|"HTTPS · Bearer JWT"| SpeciesMod
+  SSEClient -->|"HTTPS · POST SSE / GET / DELETE"| AgentMod
 
   AuthMod --> GoogleAuth
   AuthMod --> PG
   WeatherMod --> OpenMeteo
   CatchMod --> PG
   CatchMod --> Bucket
+  GearMod --> PG
   SpeciesMod --> PG
 
   AgentMod -->|"Read-Only DI"| WeatherMod
@@ -114,3 +120,49 @@ flowchart TB
 | **LLM Core (`llm/`)** | 供應商無關的模型通訊抽象層：統一單次模型請求與串流事件格式，封裝底層 SDK 呼叫、分段工具參數組裝、輸出前安全重試與異常語意轉譯。 |
 | **Tools (`tools/`)** | 代理與既有系統的唯讀能力邊界：集中宣告工具 Schema 與驗證輸入，強制注入受信任的後端 `ToolContext`（確保多租戶隔離），並輸出給模型推理與前端顯示的雙軌摘要。 |
 | **Memory (`memory/`)** | 狀態、知識與快取管理層：整合四層記憶（系統提示詞模板、視窗裁剪後對話上下文、驗權純文字附件、持久化對話紀錄），並透過魚獲版本指紋單向維護當日策略快取一致性。 |
+
+## 部署架構
+
+```mermaid
+flowchart TB
+  subgraph CICD["Source & CI"]
+    GitHub["GitHub Repository\n(main branch)"]
+    GHA["GitHub Actions CI\nruff · pytest · tsc · npm test"]
+  end
+
+  User["User Browser\n(Desktop / Mobile)"]
+
+  subgraph Edge["Cloudflare Pages"]
+    CFPages["Static SPA Bundle\n(Global Edge CDN)"]
+  end
+
+  subgraph Compute["Railway"]
+    BackendContainer["Backend Docker Container\n(1x Python 3.11 + FastAPI + Uvicorn)"]
+  end
+
+  subgraph DataInfra["Supabase"]
+    DB[("PostgreSQL DB\n(PostgREST + RLS)")]
+    Storage[("Private Object Storage\n(catch-photos)")]
+  end
+
+  subgraph ThirdParty["External APIs"]
+    Google["Google OAuth 2.0"]
+    Weather["Open-Meteo API"]
+    Mapbox["Mapbox GL API"]
+    Gemini["Google Gemini API"]
+  end
+
+  GitHub -.->|"push / PR to main"| GHA
+  GitHub -.->|"Auto Build & Deploy"| CFPages
+  GitHub -.->|"Auto Docker Build & Deploy"| BackendContainer
+
+  User -->|"HTTPS Static Assets"| CFPages
+  User -->|"HTTPS Map Tiles"| Mapbox
+  User -->|"HTTPS REST / SSE (Bearer JWT)"| BackendContainer
+
+  BackendContainer -->|"HTTPS PostgREST (Secret Key)"| DB
+  BackendContainer -->|"Upload / Signed URL"| Storage
+  BackendContainer -->|"OAuth Token Exchange"| Google
+  BackendContainer -->|"Forecast & Geocoding"| Weather
+  BackendContainer -->|"LLM Streaming API"| Gemini
+```
